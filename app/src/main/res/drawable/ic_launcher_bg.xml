@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gece lacivert zemin, sol üstte Bara mavisi ışık -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="@color/akis_icon_bg" android:pathData="M0,0h108v108h-108z" />
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr xmlns:aapt="http://schemas.android.com/aapt" name="android:fillColor">
+            <gradient android:type="radial" android:centerX="30" android:centerY="26" android:gradientRadius="80"
+                android:startColor="#661E5BFF" android:endColor="#001E5BFF" />
+        </aapt:attr>
+    </path>
+</vector>

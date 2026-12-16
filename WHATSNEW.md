@@ -1,0 +1,2 @@
+- İlk sürüm: Stüdyo ve Ayarlar ekranları
+- GitHub üzerinden uygulama içi güncelleme

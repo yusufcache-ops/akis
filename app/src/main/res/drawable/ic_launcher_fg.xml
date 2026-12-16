@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Akış simgesi: üç dalga çizgisi ve canlı noktası -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FF8FB2FF" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M32,46 C39,40 45,40 52,46 S65,52 72,46" />
+    <path android:strokeColor="#FF5B8EFF" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M32,58 C39,52 45,52 52,58 S65,64 72,58" />
+    <path android:strokeColor="#FFEAF1FF" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M32,70 C39,64 45,64 52,70 S65,76 72,70" />
+    <path android:fillColor="#FFFF6B6F" android:pathData="M76,36m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+</vector>
