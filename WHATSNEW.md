@@ -1,4 +1,2 @@
-- Ekran yayını: Stüdyo'dan Eggarcade'e canlı yayın başlat / durdur
-- Yayın süresi, bit hızı ve bağlantı durumu
-- Bildirimden yayını durdurma, kopunca yeniden bağlanma
-- Not: bu sürümde yalnızca mikrofon sesi gider; oyun sesi sonraki adımda
+- Güncelleme penceresi düzeltildi: arkadaki yazılar artık pencereye karışmıyor
+- Pencere alttaki hareket çubuğunun üstünde duruyor

@@ -101,11 +101,14 @@ fun GlassDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Un
     val c = Lg.c
     // One UI: alttan açılan pencere, kenarlardan 12 dp
     Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().padding(12.dp).navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
+        // Pencere dışına dokununca kapanır; alttaki hareket çubuğundan uzak durur
+        Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+            .navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 28.dp), contentAlignment = Alignment.BottomCenter) {
             Column(
                 Modifier.fillMaxWidth().shadow(24.dp, RoundedCornerShape(Lg.radiusXl), ambientColor = Color(0x590E1A33), spotColor = Color(0x590E1A33))
-                    .clip(RoundedCornerShape(Lg.radiusXl)).background(c.window)
-                    .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(Lg.radiusXl)).padding(Lg.space6),
+                    .clip(RoundedCornerShape(Lg.radiusXl)).background(Color(0xFFFAFBFE)) // opak: arkadaki yazılar karışmasın
+                    .border(1.dp, Color.White, RoundedCornerShape(Lg.radiusXl))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}.padding(Lg.space6),
                 verticalArrangement = Arrangement.spacedBy(Lg.space3),
                 content = content,
             )
