@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Akış simgesi: üç dalga çizgisi ve canlı noktası -->
+<!-- Akış ikonu: cam halka, akan çizgiyle "A" ve canlı yayın noktası -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FF8FB2FF" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M32,46 C39,40 45,40 52,46 S65,52 72,46" />
-    <path android:strokeColor="#FF5B8EFF" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M32,58 C39,52 45,52 52,58 S65,64 72,58" />
-    <path android:strokeColor="#FFEAF1FF" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M32,70 C39,64 45,64 52,70 S65,76 72,70" />
-    <path android:fillColor="#FFFF6B6F" android:pathData="M76,36m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+    <path android:fillColor="#24FFFFFF" android:strokeColor="#73FFFFFF" android:strokeWidth="0.8"
+        android:pathData="M54,23a31,31 0,1 1,0 62a31,31 0,1 1,0 -62z" />
+    <path android:fillColor="#00000000" android:strokeColor="#80FFFFFF" android:strokeWidth="0.8"
+        android:pathData="M31,53.5 A23,23 0,0 1,77 53.5" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="7" android:strokeLineCap="round"
+        android:pathData="M34,75 C42,51 47,32 54,32 C61,32 66,51 74,75" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round"
+        android:pathData="M40.5,61 C46,56 50,56 54,59 C58,62 62,62 67.5,57" />
+    <path android:fillColor="#FFFF5A66" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4"
+        android:pathData="M72,29.5a5.5,5.5 0,1 1,0 11a5.5,5.5 0,1 1,0 -11z" />
 </vector>
