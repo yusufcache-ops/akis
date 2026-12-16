@@ -1,2 +1,3 @@
-- Güncelleme penceresi düzeltildi: arkadaki yazılar artık pencereye karışmıyor
-- Pencere alttaki hareket çubuğunun üstünde duruyor
+- Oyun sesi artık yayına gidiyor, mikrofonla birlikte
+- Stüdyo'da yeni Ses bölümü: oyun sesi ve mikrofon için seviye kaydırıcısı, susturma düğmesi ve canlı seviye çubuğu
+- Susturma ve seviye değişiklikleri yayın sırasında anında geçerli olur

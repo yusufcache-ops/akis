@@ -9,7 +9,9 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
+import com.lexi.akis.stream.AudioBus
 import com.lexi.akis.stream.Live
+import com.lexi.akis.stream.levelBars
 import com.lexi.akis.stream.Phase
 import com.lexi.akis.stream.StreamService
 import kotlinx.coroutines.delay
@@ -17,6 +19,29 @@ import android.net.Uri
 import android.provider.Settings as SysSettings
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -116,7 +141,8 @@ private fun Progress(label: String, value: Float) {
 fun StudioScreen(onOpenSettings: () -> Unit) {
     val c = Lg.c
     val ctx = LocalContext.current
-    val s = remember { Settings.load(ctx) }
+    var s by remember { mutableStateOf(Settings.load(ctx)) }
+    fun setAudio(n: Settings) { s = n; n.save(ctx); AudioBus.apply(n) }
     val phase = Live.phase
 
     // Yayın süresi: canlıyken saniyede bir yenilenir
@@ -132,13 +158,13 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
     }
     fun askCapture() = capture.launch(ctx.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (s.mic && granted[Manifest.permission.RECORD_AUDIO] == false)
-            Toast.makeText(ctx, "Mikrofon izni yok: yayın sessiz gidecek.", Toast.LENGTH_LONG).show()
+        if ((s.mic || s.gameAudio) && granted[Manifest.permission.RECORD_AUDIO] == false)
+            Toast.makeText(ctx, "Mikrofon izni yok: yayın sessiz gidecek (oyun sesi de bu izni ister).", Toast.LENGTH_LONG).show()
         askCapture()
     }
     fun start() {
         val need = buildList {
-            if (s.mic && ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.RECORD_AUDIO)
+            if ((s.mic || s.gameAudio) && ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.POST_NOTIFICATIONS)
         }
         if (need.isEmpty()) askCapture() else permissions.launch(need.toTypedArray())
@@ -196,6 +222,90 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
             Stat("Bit hızı", if (phase is Phase.Live) Live.kbps.toString() else "—", "kbps", Modifier.weight(1f))
             Stat("Bağlantı", link, "hedef $target", Modifier.weight(1f))
         }
+
+        // Ses: canlıyken seviye çubukları saniyede ~12 kez yenilenir
+        var levels by remember { mutableStateOf(0 to 0) }
+        val live = phase is Phase.Live
+        LaunchedEffect(live) {
+            levels = 0 to 0
+            while (live) { levels = levelBars(AudioBus.takeGamePeak()) to levelBars(AudioBus.takeMicPeak()); delay(80) }
+        }
+        Text("Ses", style = LgType.section, color = c.inkMuted, modifier = Modifier.padding(start = Lg.space3, top = Lg.space6, bottom = Lg.space2))
+        Column(Modifier.fillMaxWidth().glass(c, RoundedCornerShape(Lg.radiusCard)).padding(horizontal = Lg.space4, vertical = 8.dp)) {
+            AudioRow("Oyun sesi", s.gameAudio, s.gameVolume, levels.first.takeIf { live }, LgIcons.Volume, LgIcons.VolumeOff, first = true,
+                onToggle = { setAudio(s.copy(gameAudio = !s.gameAudio)) }, onVolume = { setAudio(s.copy(gameVolume = it)) })
+            AudioRow("Mikrofon", s.mic, s.micVolume, levels.second.takeIf { live }, LgIcons.Mic, LgIcons.MicOff, first = false,
+                onToggle = { setAudio(s.copy(mic = !s.mic)) }, onVolume = { setAudio(s.copy(micVolume = it)) })
+        }
+    }
+}
+
+/** Ses satırı: susturma düğmesi, ad + seviye çubuğu, kaydırıcı, yüzde. level null ise çubuk gizli. */
+@Composable
+private fun AudioRow(name: String, on: Boolean, volume: Int, level: Int?, iconOn: ImageVector, iconOff: ImageVector,
+                     first: Boolean, onToggle: () -> Unit, onVolume: (Int) -> Unit) {
+    val c = Lg.c
+    if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+    Row(Modifier.padding(top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(44.dp).clip(CircleShape).background(if (on) c.glassFillStrong else c.danger.copy(alpha = 0.10f))
+                .border(1.dp, Color.White.copy(alpha = 0.85f), CircleShape).clickable(onClick = onToggle),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(if (on) iconOn else iconOff, contentDescription = if (on) "$name sesini kapat" else "$name sesini aç",
+                tint = if (on) c.ink else c.dangerText, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp, top = 8.dp)) {
+            Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = LgType.label, color = c.ink, modifier = Modifier.weight(1f))
+                if (level != null && on) Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    repeat(12) { i ->
+                        val color = if (i >= level) c.ink.copy(alpha = 0.14f) else if (i < 8) c.success else if (i < 10) c.warning else c.danger
+                        Box(Modifier.width(3.dp).height(10.dp).clip(RoundedCornerShape(1.5.dp)).background(color))
+                    }
+                }
+            }
+            VolumeSlider(name, volume, on, onVolume)
+        }
+        Text(if (on) "%$volume" else "Kapalı", style = LgType.version, color = if (on) c.ink else c.dangerText,
+            textAlign = TextAlign.End, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 10.dp, top = 8.dp).width(52.dp))
+    }
+}
+
+/** Tasarımdaki kaydırıcı: 6 dp iz, 22 dp beyaz top, 0–100. Dokunma alanı 38 dp. */
+@Composable
+private fun VolumeSlider(label: String, value: Int, on: Boolean, onChange: (Int) -> Unit) {
+    val c = Lg.c
+    val change by rememberUpdatedState(onChange)
+    val thumb = 22.dp
+    var width by remember { mutableStateOf(0) }
+    val frac = value.coerceIn(0, 100) / 100f
+    val fill = if (on) c.brand else Color(0xFFA7B0C4)
+    Box(
+        Modifier.fillMaxWidth().height(38.dp).onSizeChanged { width = it.width }
+            .semantics {
+                contentDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(frac, 0f..1f)
+                setProgress { change((it * 100).roundToInt().coerceIn(0, 100)); true }
+            }
+            .pointerInput(Unit) {
+                fun at(x: Float) = change((((x - thumb.toPx() / 2) / (size.width - thumb.toPx())) * 100).roundToInt().coerceIn(0, 100))
+                detectTapGestures { at(it.x) }
+            }
+            .pointerInput(Unit) {
+                fun at(x: Float) = change((((x - thumb.toPx() / 2) / (size.width - thumb.toPx())) * 100).roundToInt().coerceIn(0, 100))
+                var x = 0f
+                detectHorizontalDragGestures(onDragStart = { x = it.x; at(x) }) { e, d -> e.consume(); x += d; at(x) }
+            }
+            .drawBehind {
+                val h = 6.dp.toPx(); val y = (size.height - h) / 2; val r = CornerRadius(h / 2)
+                drawRoundRect(c.ink.copy(alpha = 0.10f), Offset(0f, y), Size(size.width, h), r)
+                drawRoundRect(fill, Offset(0f, y), Size(thumb.toPx() / 2 + frac * (size.width - thumb.toPx()), h), r)
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.offset { IntOffset((frac * (width - thumb.toPx())).roundToInt(), 0) }.size(thumb)
+            .shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White))
     }
 }
 
@@ -215,7 +325,7 @@ fun SettingsScreen() {
     val c = Lg.c
     val ctx = LocalContext.current
     var s by remember { mutableStateOf(Settings.load(ctx)) }
-    fun set(n: Settings) { s = n; n.save(ctx) }
+    fun set(n: Settings) { s = n; n.save(ctx); AudioBus.apply(n) }
 
     Page(title = "Ayarlar", subtitle = if (Live.busy) "Değişiklikler sonraki yayında geçerli olur" else null) {
         Section("Bağlantı") {

@@ -7,3 +7,5 @@
 # WebRTC: yerel kod (JNI) sınıflara adlarıyla erişir
 -keep class org.webrtc.** { *; }
 -dontwarn org.webrtc.**
+-keep class org.jni_zero.** { *; }
+-dontwarn org.jni_zero.**

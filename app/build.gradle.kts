@@ -65,7 +65,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     // Yayın: WebRTC (WHIP ile Eggarcade'e)
-    implementation("io.getstream:stream-webrtc-android:1.3.9")
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // birim testlerinde gerçek JSON ayrıştırma
 }

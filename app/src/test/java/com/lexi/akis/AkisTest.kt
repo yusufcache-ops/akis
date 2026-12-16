@@ -51,6 +51,43 @@ class AkisTest {
         assertTrue(w % 2 == 0 && h % 2 == 0 && w == 480)
     }
 
+    @Test fun sesKarisimi() {
+        val peaks = IntArray(2)
+        // Seviyeler uygulanır, toplam kırpılır
+        val mic = shortArrayOf(1000, -2000, 30000, -30000)
+        com.lexi.akis.stream.mix(mic, shortArrayOf(500, 500, 10000, -10000), 4, 0.5f, 1f, peaks)
+        assertEquals(listOf<Short>(1000, -500, 25000, -25000), mic.toList())
+        assertEquals(15000, peaks[0]); assertEquals(10000, peaks[1])
+        val loud = shortArrayOf(30000, -30000)
+        com.lexi.akis.stream.mix(loud, shortArrayOf(30000, -30000), 2, 1f, 1f, peaks)
+        assertEquals(listOf(Short.MAX_VALUE, Short.MIN_VALUE), loud.toList())
+        // Mikrofon kapalı, oyun sesi yok: sessizlik
+        val off = shortArrayOf(1234, -1234)
+        com.lexi.akis.stream.mix(off, null, 2, com.lexi.akis.stream.gain(false, 100), 1f, peaks)
+        assertEquals(listOf<Short>(0, 0), off.toList()); assertEquals(0, peaks[0])
+        assertEquals(0.65f, com.lexi.akis.stream.gain(true, 65), 0.0001f)
+        // Seviye çubuğu: sessiz 0, tam seviye 12, -24 dB yarısı
+        assertEquals(0, com.lexi.akis.stream.levelBars(0)); assertEquals(12, com.lexi.akis.stream.levelBars(32767))
+        assertEquals(6, com.lexi.akis.stream.levelBars(2068))
+    }
+
+    @Test fun sesTamponu() {
+        val j = com.lexi.akis.stream.JitterBuffer(cushion = 4, max = 8)
+        val out = ShortArray(2)
+        // Yastık dolmadan okuma sessizlik verir
+        j.write(shortArrayOf(1, 2), 2)
+        assertFalse(j.read(out, 2)); assertEquals(listOf<Short>(0, 0), out.toList())
+        j.write(shortArrayOf(3, 4), 2)
+        assertTrue(j.read(out, 2)); assertEquals(listOf<Short>(1, 2), out.toList())
+        assertTrue(j.read(out, 2)); assertEquals(listOf<Short>(3, 4), out.toList())
+        // Veri bitince sessizlik, sonra yeniden yastık beklenir
+        assertFalse(j.read(out, 2))
+        j.write(shortArrayOf(5, 6), 2); assertFalse(j.read(out, 2))
+        // Taşınca en eski örnekler atılır
+        j.write(ShortArray(10) { (10 + it).toShort() }, 10)
+        assertTrue(j.read(out, 2)); assertEquals(listOf<Short>(12, 13), out.toList())
+    }
+
     /** Sahte WHIP sunucusu: doğru anahtarla 201 + cevap + Location, yanlış anahtarla 401. */
     @Test fun whipIstegi() {
         val server = java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"))

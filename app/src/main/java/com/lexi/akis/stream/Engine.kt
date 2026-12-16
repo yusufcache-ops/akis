@@ -1,7 +1,11 @@
 package com.lexi.akis.stream
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.projection.MediaProjection
 import android.util.Log
 import com.lexi.akis.data.Settings
@@ -25,6 +29,9 @@ import org.webrtc.SurfaceTextureHelper
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.ShortBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Ekranı yakalar ve WebRTC (WHIP) ile sunucuya gönderir. Tek yayın için bir kez kullanılır. */
@@ -43,7 +50,10 @@ internal class Engine(
     }
 
     private val egl = EglBase.create()
-    private val adm = JavaAudioDeviceModule.builder(ctx).createAudioDeviceModule()
+    // Mikrofon verisi sunucuya gitmeden önce onMicBuffer'dan geçer (seviye + oyun sesi)
+    private val adm = JavaAudioDeviceModule.builder(ctx)
+        .setAudioBufferCallback { buffer, format, channels, rate, bytes, time -> onMicBuffer(buffer, format, channels, rate, bytes); time }
+        .createAudioDeviceModule()
     private val factory: PeerConnectionFactory
     private val helper: SurfaceTextureHelper
     private val capturer: ScreenCapturerAndroid
@@ -56,6 +66,13 @@ internal class Engine(
     @Volatile private var stopped = false
     private var lastBytes = 0L
     private var lastAt = 0L
+    @Volatile private var game: GameAudio? = null
+    // Yalnızca ses iş parçacığı kullanır
+    private var micView: ShortBuffer? = null
+    private var micViewOf: ByteBuffer? = null
+    private var micPcm = ShortArray(0)
+    private var gamePcm = ShortArray(0)
+    private val peaks = IntArray(2)
 
     init {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx.applicationContext).createInitializationOptions())
@@ -71,17 +88,48 @@ internal class Engine(
         videoSource = factory.createVideoSource(true) // ekran paylaşımı
         capturer.initialize(helper, ctx, videoSource.capturerObserver)
         videoTrack = factory.createVideoTrack("ekran", videoSource)
-        audioSource = factory.createAudioSource(MediaConstraints())
+        AudioBus.apply(s)
+        // Oyun sesi varken yazılımsal gürültü/yankı/seviye işleme kapalı: müziği bozmasın
+        val audio = MediaConstraints().apply {
+            if (s.gameAudio) listOf("googEchoCancellation", "googAutoGainControl", "googNoiseSuppression", "googHighpassFilter")
+                .forEach { mandatory.add(MediaConstraints.KeyValuePair(it, "false")) }
+        }
+        audioSource = factory.createAudioSource(audio)
         audioTrack = factory.createAudioTrack("ses", audioSource)
-        audioTrack.setEnabled(s.mic)
     }
 
     fun start() {
         capturer.startCapture(size.first, size.second, s.fps)
+        startGameAudio()
         connect()
     }
 
-    fun setMicEnabled(on: Boolean) = audioTrack.setEnabled(on)
+    /** Oyun sesini yakalamaya başlar (mikrofon izni şart). Başaramazsa yayın mikrofonla sürer. */
+    private fun startGameAudio() {
+        if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        val projection = capturer.mediaProjection ?: return
+        // WebRTC'nin mikrofon için seçtiği hızla aynı
+        val rate = ctx.getSystemService(AudioManager::class.java)
+            .getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 48000
+        game = runCatching { GameAudio(projection, rate) }
+            .onFailure { Log.w(TAG, "Oyun sesi yakalanamadı", it) }.getOrNull()
+    }
+
+    /** Ses iş parçacığı: mikrofon tamponuna seviyeleri uygular ve oyun sesini katar. */
+    private fun onMicBuffer(buffer: ByteBuffer, format: Int, channels: Int, rate: Int, bytes: Int) {
+        if (format != AudioFormat.ENCODING_PCM_16BIT || bytes <= 0) return
+        val view = if (micViewOf === buffer) micView!! else
+            buffer.duplicate().order(ByteOrder.nativeOrder()).apply { clear() }.asShortBuffer().also { micView = it; micViewOf = buffer }
+        val n = minOf(bytes / 2, view.capacity())
+        if (micPcm.size < n) { micPcm = ShortArray(n); gamePcm = ShortArray(n) }
+        view.position(0); view.get(micPcm, 0, n)
+        val g = game?.takeIf { channels == 1 && it.rate == rate }
+        g?.read(gamePcm, n)
+        mix(micPcm, if (g != null) gamePcm else null, n, AudioBus.micGain, AudioBus.gameGain, peaks)
+        view.position(0); view.put(micPcm, 0, n)
+        if (peaks[0] > AudioBus.micPeak) AudioBus.micPeak = peaks[0]
+        if (peaks[1] > AudioBus.gamePeak) AudioBus.gamePeak = peaks[1]
+    }
 
     /** Yeni bağlantı kurar (ilk bağlantı ve yeniden bağlanma). */
     fun connect() {
@@ -182,6 +230,7 @@ internal class Engine(
         stopped = true
         val res = resource; val key = s.streamKey.trim()
         if (res != null) Thread { Whip.delete(res, key) }.start()
+        runCatching { game?.stop() }; game = null
         runCatching { capturer.stopCapture() }
         runCatching { pc?.dispose() }; pc = null
         runCatching { capturer.dispose() }
