@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,42 +33,38 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 
-/** Hap şeklinde seçenek (ayarlar). enabled = false ise soluk ve dokunulmaz. */
+/** Segment düğmesi: seçili olan beyaz ve hafif gölgeli. */
 @Composable
 fun Chip(label: String, selected: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val c = Lg.c
-    // Seçim bırakılan hap hemen söner, yeni seçilen kısa sürede dolar: ikisi aynı anda yanık görünmesin
-    val bg by animateColorAsState(
-        if (selected) c.brandDeep else c.glassFill,
-        if (selected) tween(Lg.durFast, easing = EaseSmooth) else androidx.compose.animation.core.snap(),
-        label = "secim",
-    )
-    // Varsayılan beyaz dokunma dalgası seçim rengiyle üst üste binip yanıp sönüyordu: yerine hafif küçülme
+    val bg by animateColorAsState(if (selected) Color.White else Color.Transparent, tween(Lg.durBase), label = "secim")
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, tween(Lg.durFast, easing = EaseSpring), label = "bas")
     Box(
-        modifier.height(40.dp).graphicsLayer { scaleX = scale; scaleY = scale }.alpha(if (enabled) 1f else 0.4f)
+        modifier.height(40.dp).alpha(if (enabled) 1f else 0.4f)
+            .then(if (selected) Modifier.shadow(4.dp, RoundedCornerShape(999.dp), ambientColor = Color(0x402F6BF0), spotColor = Color(0x402F6BF0)) else Modifier)
             .clip(RoundedCornerShape(999.dp)).background(bg)
-            .border(1.dp, if (selected) bg else c.glassBorder, RoundedCornerShape(999.dp))
             .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Text(label, style = LgType.label.copy(fontSize = 13.sp), color = if (selected) c.onBrandDeep else c.ink, maxLines = 1) }
+    ) { Text(label, style = LgType.section, color = if (selected) c.ink else c.inkMuted, maxLines = 1) }
 }
 
-/** Seçenekleri eşit genişlikte, gerekirse satırlara bölerek dizer. */
+/** One UI segment grubu: opak cam zemin içinde seçenekler. perRow'dan fazlası alt satıra iner. */
 @Composable
 fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, perRow: Int = options.size,
                 enabled: (T) -> Boolean = { true }, onSelect: (T) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Lg.space2), modifier = Modifier.padding(top = 4.dp)) {
         options.chunked(perRow).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Lg.space2)) {
+            Row(
+                Modifier.fillMaxWidth().glass(Lg.c, RoundedCornerShape(999.dp), strong = true).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 row.forEach { o -> Chip(label(o), o == selected, Modifier.weight(1f), enabled(o)) { onSelect(o) } }
                 repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -101,13 +99,17 @@ fun Badge(text: String, color: Color? = null) {
 @Composable
 fun GlassDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val c = Lg.c
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(Lg.radiusXl)).background(c.bgRaised)
-                .glass(c, RoundedCornerShape(Lg.radiusXl)).padding(Lg.space5),
-            verticalArrangement = Arrangement.spacedBy(Lg.space3),
-            content = content,
-        )
+    // One UI: alttan açılan pencere, kenarlardan 12 dp
+    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().padding(12.dp).navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                Modifier.fillMaxWidth().shadow(24.dp, RoundedCornerShape(Lg.radiusXl), ambientColor = Color(0x590E1A33), spotColor = Color(0x590E1A33))
+                    .clip(RoundedCornerShape(Lg.radiusXl)).background(c.window)
+                    .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(Lg.radiusXl)).padding(Lg.space6),
+                verticalArrangement = Arrangement.spacedBy(Lg.space3),
+                content = content,
+            )
+        }
     }
 }
 
@@ -160,13 +162,13 @@ fun timeText(text: String) = androidx.compose.ui.text.buildAnnotatedString {
 fun LgToggle(on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val c = Lg.c
     val x by androidx.compose.animation.core.animateDpAsState(if (on) 21.dp else 3.dp, tween(Lg.durFast), label = "toggle")
-    val bg by animateColorAsState(if (on) c.success else c.inkFaint.copy(alpha = 0.35f), tween(Lg.durFast), label = "toggleBg")
+    val bg by animateColorAsState(if (on) c.brand else c.track, tween(Lg.durBase), label = "toggleBg")
     Box(
         Modifier.width(44.dp).height(26.dp).clip(RoundedCornerShape(13.dp)).background(bg)
             .alpha(if (enabled) 1f else 0.4f).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(Modifier.padding(start = x).size(20.dp).clip(CircleShape).background(Color.White))
+        Box(Modifier.padding(start = x).size(20.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White))
     }
 }
 
@@ -197,7 +199,7 @@ fun FieldLabel(text: String, modifier: Modifier = Modifier, color: Color? = null
 @Composable
 fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = Lg.space5)) {
-        Caption(title, Modifier.padding(start = 4.dp, bottom = Lg.space2))
+        Caption(title, Modifier.padding(start = Lg.space3, bottom = Lg.space2))
         GlassPanel(content = content)
     }
 }
@@ -209,7 +211,7 @@ fun LgSlider(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int = 
     androidx.compose.material3.Slider(
         value = value, onValueChange = onChange, valueRange = range, steps = steps,
         colors = androidx.compose.material3.SliderDefaults.colors(
-            thumbColor = c.brandSoft, activeTrackColor = c.brand, inactiveTrackColor = c.glassFillStrong,
+            thumbColor = Color.White, activeTrackColor = c.brand, inactiveTrackColor = c.track,
             activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
         ),
     )

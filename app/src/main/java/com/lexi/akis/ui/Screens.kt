@@ -26,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -73,7 +75,7 @@ fun UpdatePrompt() {
     if (dismissed == info.code && u is UpdateState.Available) return
     val c = Lg.c
     GlassDialog({ dismissed = info.code }) {
-        Text("Yeni sürüm: ${info.name}", style = LgType.heading, color = c.ink)
+        Text("Yeni sürüm: ${info.name}", style = LgType.window, color = c.ink)
         Text(info.notes.ifBlank { "Bu sürüm için not yazılmamış." }, style = LgType.body, color = c.inkMuted)
         when (u) {
             is UpdateState.Downloading -> Progress("İndiriliyor · %${u.percent}", u.percent / 100f)
@@ -90,7 +92,7 @@ fun UpdatePrompt() {
 private fun Progress(label: String, value: Float) {
     val c = Lg.c
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(label, style = LgType.version, color = c.inkMuted)
+        Text(label, style = LgType.numSm, color = c.inkMuted)
         Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(999.dp)).background(c.glassFillStrong)) {
             Box(Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(999.dp)).background(c.brand))
         }
@@ -104,14 +106,19 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
     val ctx = LocalContext.current
     val s = remember { Settings.load(ctx) }
     Page(title = "Stüdyo", subtitle = if (s.ready) "Hazır" else "Önce bağlantı ayarlarını gir") {
-        Column(Modifier.padding(top = Lg.space4).fillMaxWidth().glass(c, RoundedCornerShape(Lg.radiusXl)).padding(Lg.space5)) {
+        // Yayın kartı: sağ üstte hafif mavi ışık lekesi
+        Column(Modifier.padding(top = Lg.space5).fillMaxWidth().glass(c, RoundedCornerShape(Lg.radiusCard))
+            .drawBehind {
+                val r = 130.dp.toPx(); val ctr = androidx.compose.ui.geometry.Offset(size.width - 50.dp.toPx(), 20.dp.toPx())
+                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x8C6FA4FF), Color.Transparent), ctr, r), r, ctr)
+            }.padding(Lg.space5)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Dot(if (s.ready) c.success else c.warning)
                 Spacer(Modifier.width(8.dp))
-                Text(if (s.ready) "Hazır" else "Bağlantı ayarı eksik", style = LgType.label, color = if (s.ready) c.success else c.warning, modifier = Modifier.weight(1f))
-                Text("${s.quality.label} · ${s.fps} fps", style = LgType.version, color = c.inkMuted)
+                Text(if (s.ready) "Hazır" else "Bağlantı ayarı eksik", style = LgType.section, color = if (s.ready) c.successText else c.warningText, modifier = Modifier.weight(1f))
+                Text("${s.quality.label} · ${s.fps} fps", style = LgType.numSm, color = c.inkMuted)
             }
-            Text("Ekran yayını", style = LgType.title, color = c.ink, modifier = Modifier.padding(top = Lg.space4))
+            Text("Ekran yayını", style = LgType.window, color = c.ink, modifier = Modifier.padding(top = Lg.space4))
             Text("Eggarcade", style = LgType.bodySm, color = c.inkMuted, modifier = Modifier.padding(top = 4.dp))
             if (s.ready) LgButton("Yayını başlat", {
                 Toast.makeText(ctx, "Yayın bir sonraki adımda eklenecek.", Toast.LENGTH_SHORT).show()
@@ -134,7 +141,7 @@ fun SettingsScreen() {
             LgTextField("Sunucu adresi", s.serverUrl, { set(s.copy(serverUrl = it.trim())) },
                 placeholder = Settings.DEFAULT_SERVER, keyboardType = KeyboardType.Uri)
             LgTextField("Yayın anahtarı", s.streamKey, { set(s.copy(streamKey = it.trim())) }, Modifier.padding(top = Lg.space3),
-                placeholder = "Eggarcade Yayın Stüdyosu'ndaki anahtar", password = true)
+                placeholder = "Eggarcade'deki yayın anahtarı", password = true)
         }
         Section("Görüntü") {
             FieldLabel("Kalite")
@@ -143,7 +150,7 @@ fun SettingsScreen() {
             ChipRow(Settings.FPS, s.fps, { "$it fps" }) { set(s.copy(fps = it)) }
             FieldLabel("Yön")
             ChipRow(listOf(true, false), s.portrait, { if (it) "Dikey" else "Yatay" }) { set(s.copy(portrait = it)) }
-            Text("Bit hızı: ${s.videoKbps} kbps", style = LgType.version, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space3))
+            Text("Bit hızı: ${s.videoKbps} kbps", style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space3))
         }
         Section("Ses") {
             ToggleRow("Oyun sesi", s.gameAudio) { set(s.copy(gameAudio = it)) }
@@ -156,7 +163,7 @@ fun SettingsScreen() {
             LgTextField("\"Kapanış\" yazısı", s.endText, { set(s.copy(endText = it)) }, Modifier.padding(top = Lg.space3))
         }
         Section("Uygulama") { UpdateSection() }
-        Text("Akış ${BuildConfig.VERSION_NAME}", style = LgType.version, color = c.inkFaint, textAlign = TextAlign.Center,
+        Text("Akış ${BuildConfig.VERSION_NAME}", style = LgType.numSm, color = c.inkFaint, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = Lg.space5))
     }
 }

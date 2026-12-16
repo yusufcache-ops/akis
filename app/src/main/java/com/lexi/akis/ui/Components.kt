@@ -77,18 +77,19 @@ fun LgButton(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, tween(Lg.durFast, easing = EaseSpring), label = "btn")
-    val shape = RoundedCornerShape(Lg.radiusMd)
+    val shape = RoundedCornerShape(999.dp) // hap
+    val big = kind == BtnKind.PRIMARY || kind == BtnKind.DANGER
 
-    val base = modifier.fillMaxWidth().height(48.dp).scale(scale).alpha(if (enabled) 1f else 0.5f)
+    val base = modifier.fillMaxWidth().height(if (big) 56.dp else 48.dp).scale(scale).alpha(if (enabled) 1f else 0.5f)
     val styled = when (kind) {
         BtnKind.PRIMARY -> base
-            .shadow(14.dp, shape, ambientColor = c.brand, spotColor = c.brand)
+            .shadow(12.dp, shape, ambientColor = c.brand.copy(alpha = 0.55f), spotColor = c.brand.copy(alpha = 0.55f))
             .background(c.brandSolid, shape)
-        BtnKind.GLASS -> base.glass(c, shape)
+        BtnKind.GLASS -> base.glass(c, shape, strong = true) // ikincil buton
         BtnKind.GHOST -> base
         // Yayını durdur: Bara'nın kırmızısı
         BtnKind.DANGER -> base
-            .shadow(14.dp, shape, ambientColor = c.danger, spotColor = c.danger)
+            .shadow(12.dp, shape, ambientColor = c.danger.copy(alpha = 0.5f), spotColor = c.danger.copy(alpha = 0.5f))
             .background(c.danger, shape)
     }
     Box(
@@ -96,10 +97,10 @@ fun LgButton(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text, style = LgType.label,
+            text, style = if (big) LgType.button else LgType.label,
             color = when (kind) {
                 BtnKind.PRIMARY -> c.onBrand
-                BtnKind.GLASS -> c.ink
+                BtnKind.GLASS -> c.brandText
                 BtnKind.GHOST -> c.brandText
                 BtnKind.DANGER -> Color.White
             },
@@ -126,7 +127,7 @@ fun LgTextField(
     val hide = password && !shown
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(Lg.radiusMd)
+    val shape = RoundedCornerShape(Lg.radiusSm)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (label.isNotEmpty()) Text(label, style = LgType.label.copy(fontSize = LgType.bodySm.fontSize), color = c.inkMuted)
         BasicTextField(
@@ -142,8 +143,8 @@ fun LgTextField(
             interactionSource = source,
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (minLines == 1) Modifier.height(48.dp) else Modifier)
-                .then(if (focused) Modifier.border(4.dp, c.glow1, shape) else Modifier)
+                .then(if (minLines == 1) Modifier.height(52.dp) else Modifier)
+                .then(if (focused) Modifier.border(4.dp, c.brandDeep, shape) else Modifier)
                 .glass(c, shape, strong = true)
                 .then(if (focused) Modifier.border(1.dp, c.brand, shape) else Modifier),
             decorationBox = { inner ->
@@ -154,7 +155,10 @@ fun LgTextField(
                         .padding(horizontal = Lg.space4, vertical = if (single) 0.dp else Lg.space3),
                     contentAlignment = if (minLines == 1) Alignment.CenterStart else Alignment.TopStart,
                 ) {
-                    if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, style = LgType.body, color = c.inkFaint)
+                    // Yer tutucu sağdaki göz / sayaç ikonunun altına girmesin
+                    if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, style = LgType.body, color = c.inkFaint, maxLines = if (single) 1 else Int.MAX_VALUE,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(end = if (single && (password || maxLength != null)) 48.dp else 0.dp))
                     // Sayaç için altta boşluk bırak
                     // Sayaç tek satırda sağda ortalı durur, yazı altına girmesin; çok satırda altta yer açılır
                     Box(Modifier.padding(

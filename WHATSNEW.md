@@ -1,2 +1,3 @@
-- İlk sürüm: Stüdyo ve Ayarlar ekranları
+- Yeni tema: One UI tarzı açık cam tasarım
+- Stüdyo ve Ayarlar ekranları
 - GitHub üzerinden uygulama içi güncelleme

@@ -34,7 +34,7 @@ sealed class UpdateState {
  */
 object Updater {
     private const val TAG = "Akis"
-    private val main = Handler(Looper.getMainLooper())
+    private val main by lazy { Handler(Looper.getMainLooper()) }
     private var lastCheck = 0L
 
     var state: UpdateState = UpdateState.Idle

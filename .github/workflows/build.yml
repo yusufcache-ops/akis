@@ -27,10 +27,15 @@ jobs:
       - name: İmza anahtarı
         env:
           KS: ${{ secrets.AKIS_KEYSTORE_B64 }}
+          PW: ${{ secrets.AKIS_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KS" ]; then
-            echo "$KS" | base64 -d > "$RUNNER_TEMP/akis.jks"
-            echo "AKIS_KEYSTORE_PATH=$RUNNER_TEMP/akis.jks" >> "$GITHUB_ENV"
+            # Telefondan kopyalanınca araya giren boşluk ve satır sonlarını temizle
+            printf '%s' "$KS" | tr -d ' \n\r\t' | base64 -d > "$RUNNER_TEMP/imza.jks" \
+              || { echo "::error::AKIS_KEYSTORE_B64 bozuk: metnin tamamı kopyalanmamış olabilir."; exit 1; }
+            keytool -list -keystore "$RUNNER_TEMP/imza.jks" -storepass "$PW" > /dev/null \
+              || { echo "::error::Anahtar açılamadı: AKIS_KEYSTORE_PASSWORD yanlış ya da AKIS_KEYSTORE_B64 eksik."; exit 1; }
+            echo "AKIS_KEYSTORE_PATH=$RUNNER_TEMP/imza.jks" >> "$GITHUB_ENV"
           else
             echo "::warning::AKIS_KEYSTORE_B64 yok: debug anahtarıyla imzalanır, güncellemeler üzerine kurulamayabilir."
           fi

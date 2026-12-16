@@ -39,15 +39,16 @@ fun Page(title: String, subtitle: String? = null, action: (@Composable () -> Uni
     val c = Lg.c
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
-            .statusBarsPadding().padding(horizontal = Lg.space5).padding(top = Lg.space5, bottom = 128.dp),
+            .statusBarsPadding().padding(horizontal = Lg.space4).padding(top = 72.dp, bottom = 128.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                if (subtitle != null) Text(subtitle, style = LgType.bodySm, color = c.inkMuted)
-                Text(title, style = LgType.title, color = c.ink)
+                
+                Text(title, style = LgType.hero, color = c.ink)
             }
             action?.invoke()
         }
+        if (subtitle != null) Text(subtitle, style = LgType.section, color = c.inkMuted, modifier = Modifier.padding(top = 8.dp))
         content()
     }
 }
@@ -57,10 +58,10 @@ fun Page(title: String, subtitle: String? = null, action: (@Composable () -> Uni
 fun NavBar(selected: Int, onSelect: (Int) -> Unit) {
     val c = Lg.c
     val tabs = listOf(Triple(LgIcons.Cast, "Stüdyo", 0), Triple(LgIcons.Settings, "Ayarlar", 1))
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
         Row(
-            Modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(Lg.radiusXl)).background(c.bgRaised.copy(alpha = 0.82f))
-                .glass(c, RoundedCornerShape(Lg.radiusXl)).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().height(68.dp).glass(c, RoundedCornerShape(999.dp), elevation = 16.dp)
+                .background(Color.White.copy(alpha = 0.10f)).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEach { (icon, label, i) ->
@@ -68,14 +69,14 @@ fun NavBar(selected: Int, onSelect: (Int) -> Unit) {
                 val bg by animateColorAsState(if (on) c.brandDeep else Color.Transparent, tween(Lg.durBase), label = "tab")
                 val tint by animateColorAsState(if (on) c.onBrandDeep else c.inkMuted, tween(Lg.durBase), label = "tabTint")
                 Column(
-                    Modifier.weight(1f).padding(horizontal = 4.dp).height(54.dp).clip(RoundedCornerShape(Lg.radiusLg)).background(bg)
+                    Modifier.weight(1f).padding(horizontal = 2.dp).height(54.dp).clip(RoundedCornerShape(999.dp)).background(bg)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.height(3.dp))
-                    Text(label, style = LgType.caption.copy(letterSpacing = LgType.bodySm.letterSpacing), color = tint, maxLines = 1)
+                    Text(label, style = LgType.caption, color = tint, maxLines = 1)
                 }
             }
         }
