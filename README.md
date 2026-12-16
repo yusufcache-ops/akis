@@ -9,7 +9,7 @@ Telefon ekranını (oyunu) Eggarcade'e canlı yayınlayan kişisel Android uygul
 
 ## Yol haritası
 - [x] 1. İskelet, tema, Ayarlar, güncelleme
-- [ ] 2. Ekran yayını + WHIP (Eggarcade)
+- [x] 2. Ekran yayını + WHIP (Eggarcade)
 - [ ] 3. Oyun sesi + mikrofon karışımı
 - [ ] 4. Sahneler (Ara verdik, Kapanış)
 - [ ] 5. Hızlı kontrol balonu

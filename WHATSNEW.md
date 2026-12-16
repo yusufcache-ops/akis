@@ -1,1 +1,4 @@
-- Yeni uygulama ikonu
+- Ekran yayını: Stüdyo'dan Eggarcade'e canlı yayın başlat / durdur
+- Yayın süresi, bit hızı ve bağlantı durumu
+- Bildirimden yayını durdurma, kopunca yeniden bağlanma
+- Not: bu sürümde yalnızca mikrofon sesi gider; oyun sesi sonraki adımda

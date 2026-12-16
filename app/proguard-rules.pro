@@ -3,3 +3,7 @@
 -keep enum com.lexi.akis.** { *; }
 -keepattributes SourceFile,LineNumberTable,Signature,*Annotation*
 -renamesourcefileattribute SourceFile
+
+# WebRTC: yerel kod (JNI) sınıflara adlarıyla erişir
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**

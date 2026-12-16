@@ -1,6 +1,18 @@
 package com.lexi.akis.ui
 
+import android.Manifest
+import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import com.lexi.akis.stream.Live
+import com.lexi.akis.stream.Phase
+import com.lexi.akis.stream.StreamService
+import kotlinx.coroutines.delay
 import android.net.Uri
 import android.provider.Settings as SysSettings
 import android.widget.Toast
@@ -99,32 +111,101 @@ private fun Progress(label: String, value: Float) {
     }
 }
 
-/** Stüdyo: yayın burada yönetilecek (2. adım). Şimdilik bağlantı özeti. */
+/** Stüdyo: yayını başlat / durdur, durum ve istatistikler. */
 @Composable
 fun StudioScreen(onOpenSettings: () -> Unit) {
     val c = Lg.c
     val ctx = LocalContext.current
     val s = remember { Settings.load(ctx) }
-    Page(title = "Stüdyo", subtitle = if (s.ready) "Hazır" else "Önce bağlantı ayarlarını gir") {
-        // Yayın kartı: sağ üstte hafif mavi ışık lekesi
+    val phase = Live.phase
+
+    // Yayın süresi: canlıyken saniyede bir yenilenir
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(phase) { while (phase is Phase.Live) { now = System.currentTimeMillis(); delay(1000) } }
+    val elapsed = (phase as? Phase.Live)?.let { android.text.format.DateUtils.formatElapsedTime(((now - it.since) / 1000).coerceAtLeast(0)) } ?: "00:00"
+
+    // İzin sırası: mikrofon ve bildirim -> ekran yakalama -> servis
+    val capture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val data = r.data
+        if (r.resultCode == Activity.RESULT_OK && data != null) StreamService.start(ctx, data)
+        else Toast.makeText(ctx, "Ekran paylaşımına izin verilmedi.", Toast.LENGTH_SHORT).show()
+    }
+    fun askCapture() = capture.launch(ctx.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (s.mic && granted[Manifest.permission.RECORD_AUDIO] == false)
+            Toast.makeText(ctx, "Mikrofon izni yok: yayın sessiz gidecek.", Toast.LENGTH_LONG).show()
+        askCapture()
+    }
+    fun start() {
+        val need = buildList {
+            if (s.mic && ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (need.isEmpty()) askCapture() else permissions.launch(need.toTypedArray())
+    }
+
+    val (statusText, statusColor, dot) = when (phase) {
+        Phase.Idle -> if (s.ready) Triple("Hazır", c.successText, c.success) else Triple("Bağlantı ayarı eksik", c.warningText, c.warning)
+        Phase.Connecting -> Triple("Bağlanıyor…", c.warningText, c.warning)
+        is Phase.Live -> Triple("Canlı", c.dangerText, c.danger)
+        is Phase.Error -> Triple("Bağlantı koptu", c.dangerText, c.danger)
+    }
+    val subtitle = when (phase) {
+        is Phase.Live -> "Canlı · $elapsed"
+        Phase.Idle -> if (s.ready) "Hazır" else "Önce bağlantı ayarlarını gir"
+        else -> statusText
+    }
+    Page(title = "Stüdyo", subtitle = subtitle) {
+        // Yayın kartı: sağ üstte hafif ışık lekesi (hatada kırmızımsı)
+        val glow = if (phase is Phase.Error) Color(0x8CFFB3BB) else Color(0x8C6FA4FF)
         Column(Modifier.padding(top = Lg.space5).fillMaxWidth().glass(c, RoundedCornerShape(Lg.radiusCard))
             .drawBehind {
                 val r = 130.dp.toPx(); val ctr = androidx.compose.ui.geometry.Offset(size.width - 50.dp.toPx(), 20.dp.toPx())
-                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x8C6FA4FF), Color.Transparent), ctr, r), r, ctr)
+                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(glow, Color.Transparent), ctr, r), r, ctr)
             }.padding(Lg.space5)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Dot(if (s.ready) c.success else c.warning)
+                Dot(dot)
                 Spacer(Modifier.width(8.dp))
-                Text(if (s.ready) "Hazır" else "Bağlantı ayarı eksik", style = LgType.section, color = if (s.ready) c.successText else c.warningText, modifier = Modifier.weight(1f))
+                Text(statusText, style = LgType.section, color = statusColor, modifier = Modifier.weight(1f))
                 Text("${s.quality.label} · ${s.fps} fps", style = LgType.numSm, color = c.inkMuted)
             }
             Text("Ekran yayını", style = LgType.window, color = c.ink, modifier = Modifier.padding(top = Lg.space4))
             Text("Eggarcade", style = LgType.bodySm, color = c.inkMuted, modifier = Modifier.padding(top = 4.dp))
-            if (s.ready) LgButton("Yayını başlat", {
-                Toast.makeText(ctx, "Yayın bir sonraki adımda eklenecek.", Toast.LENGTH_SHORT).show()
-            }, Modifier.padding(top = Lg.space4), kind = BtnKind.PRIMARY)
-            else LgButton("Ayarlara git", onOpenSettings, Modifier.padding(top = Lg.space4), kind = BtnKind.PRIMARY)
+            if (phase is Phase.Error) Text(phase.message, style = LgType.bodySm, color = c.dangerText,
+                modifier = Modifier.padding(top = Lg.space3).fillMaxWidth().clip(RoundedCornerShape(Lg.radiusMd))
+                    .background(c.danger.copy(alpha = 0.10f)).padding(Lg.space3))
+            when {
+                Live.busy -> LgButton(if (phase is Phase.Connecting) "Vazgeç" else "Yayını durdur", { StreamService.stop(ctx) },
+                    Modifier.padding(top = Lg.space4), kind = BtnKind.DANGER)
+                !s.ready -> LgButton("Ayarlara git", onOpenSettings, Modifier.padding(top = Lg.space4), kind = BtnKind.PRIMARY)
+                else -> LgButton(if (phase is Phase.Error) "Tekrar dene" else "Yayını başlat", { start() },
+                    Modifier.padding(top = Lg.space4), kind = BtnKind.PRIMARY)
+            }
         }
+
+        // İstatistikler
+        val target = s.videoKbps
+        val link = when {
+            phase !is Phase.Live -> "—"
+            Live.kbps >= target * 7 / 10 -> "İyi"
+            Live.kbps >= target * 35 / 100 -> "Orta"
+            else -> "Zayıf"
+        }
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Stat("Süre", elapsed, "dk:sn", Modifier.weight(1f))
+            Stat("Bit hızı", if (phase is Phase.Live) Live.kbps.toString() else "—", "kbps", Modifier.weight(1f))
+            Stat("Bağlantı", link, "hedef $target", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: String, unit: String, modifier: Modifier) {
+    val c = Lg.c
+    Column(modifier.glass(c, RoundedCornerShape(Lg.radiusLg), elevation = 8.dp).padding(14.dp)) {
+        Text(label, style = LgType.caption, color = c.inkMuted)
+        Text(value, style = LgType.numLg, color = c.ink, modifier = Modifier.padding(top = 6.dp), maxLines = 1)
+        Text(unit, style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = 2.dp), maxLines = 1)
     }
 }
 
@@ -136,7 +217,7 @@ fun SettingsScreen() {
     var s by remember { mutableStateOf(Settings.load(ctx)) }
     fun set(n: Settings) { s = n; n.save(ctx) }
 
-    Page(title = "Ayarlar") {
+    Page(title = "Ayarlar", subtitle = if (Live.busy) "Değişiklikler sonraki yayında geçerli olur" else null) {
         Section("Bağlantı") {
             LgTextField("Sunucu adresi", s.serverUrl, { set(s.copy(serverUrl = it.trim())) },
                 placeholder = Settings.DEFAULT_SERVER, keyboardType = KeyboardType.Uri)

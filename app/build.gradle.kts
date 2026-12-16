@@ -19,6 +19,8 @@ android {
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
+        // WebRTC yerel kitaplığı yalnızca 64 bit ARM telefonlar için (APK küçük kalsın)
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     // Güncellemenin üzerine kurulabilmesi için her sürüm aynı anahtarla imzalanmalı.
@@ -62,6 +64,8 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    // Yayın: WebRTC (WHIP ile Eggarcade'e)
+    implementation("io.getstream:stream-webrtc-android:1.3.9")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303") // birim testlerinde gerçek JSON ayrıştırma
 }
