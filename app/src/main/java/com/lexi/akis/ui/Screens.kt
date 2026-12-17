@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -220,6 +221,15 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
             }
             Text("Ekran yayını", style = LgType.window, color = c.ink, modifier = Modifier.padding(top = Lg.space4))
             Text("Eggarcade", style = LgType.bodySm, color = c.inkMuted, modifier = Modifier.padding(top = 4.dp))
+            // Önizleme: o an sunucuya giden görüntü
+            Live.preview?.let { p ->
+                val ratio = (p.frameWidth.toFloat() / p.frameHeight.coerceAtLeast(1)).coerceIn(0.3f, 3f)
+                Box(Modifier.padding(top = Lg.space4).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    StreamPreview(p, (if (ratio < 1f) Modifier.height(220.dp) else Modifier.fillMaxWidth())
+                        .aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 1f)
+                        .clip(RoundedCornerShape(15.dp)).background(Color(0xFF0E1A33)))
+                }
+            }
             if (phase is Phase.Error) Text(phase.message, style = LgType.bodySm, color = c.dangerText,
                 modifier = Modifier.padding(top = Lg.space3).fillMaxWidth().clip(RoundedCornerShape(Lg.radiusMd))
                     .background(c.danger.copy(alpha = 0.10f)).padding(Lg.space3))

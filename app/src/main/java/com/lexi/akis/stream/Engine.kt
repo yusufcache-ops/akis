@@ -46,7 +46,7 @@ internal class Engine(
     projection: Intent,
     private val size: Pair<Int, Int>,
     private val events: Events,
-) {
+) : Preview {
     interface Events {
         fun connected()
         fun failed(message: String)
@@ -95,6 +95,11 @@ internal class Engine(
     // Yalnızca stillTimer kullanır
     private var still: VideoFrame.Buffer? = null
     private var stillKey: Any? = null
+    // Önizleme: Stüdyo'nun bağladığı ek çıkışlar
+    private val previewSinks = mutableSetOf<org.webrtc.VideoSink>()
+    override val eglContext: EglBase.Context get() = egl.eglBaseContext
+    override val frameWidth: Int get() = frameW
+    override val frameHeight: Int get() = frameH
 
     init {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx.applicationContext).createInitializationOptions())
@@ -135,6 +140,14 @@ internal class Engine(
         startGameAudio()
         stillTimer.scheduleWithFixedDelay({ runCatching { pushStill() }.onFailure { Log.w(TAG, "Sahne gönderilemedi", it) } }, 0, STILL_MS, TimeUnit.MILLISECONDS)
         connect()
+    }
+
+    override fun add(sink: org.webrtc.VideoSink) {
+        synchronized(previewSinks) { if (!stopped && previewSinks.add(sink)) videoTrack.addSink(sink) }
+    }
+
+    override fun remove(sink: org.webrtc.VideoSink) {
+        synchronized(previewSinks) { if (previewSinks.remove(sink) && !stopped) runCatching { videoTrack.removeSink(sink) } }
     }
 
     /** Hazır sahne seçiliyse sabit görüntüyü (ekranla aynı boyutta) bir kare olarak gönderir. */
@@ -289,6 +302,7 @@ internal class Engine(
     fun stop() {
         if (stopped) return
         synchronized(frameLock) { stopped = true }
+        synchronized(previewSinks) { previewSinks.forEach { runCatching { videoTrack.removeSink(it) } }; previewSinks.clear() }
         stillTimer.shutdown()
         runCatching { stillTimer.awaitTermination(1, TimeUnit.SECONDS) }
         still?.release(); still = null

@@ -1,2 +1,2 @@
-- Yayın katmanları: Ayarlar'a sohbet katmanı ve yayın uyarıları adresi eklendi; yayında oyunun üstünde görünürler (sohbet sol altta, uyarılar üst ortada)
-- Mikrofon modu: Standart ya da Ham (Ayarlar > Ses)
+- Önizleme: yayın sürerken Stüdyo'daki yayın kartında sunucuya giden görüntü canlı görünür
+- Sahne değiştirince ("Ara verdik", "Kapanış") önizlemede hazır görüntüyü görürsün

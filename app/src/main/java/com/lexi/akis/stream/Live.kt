@@ -16,6 +16,15 @@ sealed interface Phase {
 /** Yayına giden görüntü: ekran ya da hazır bir sahne. */
 enum class Scene { SCREEN, BRB, END }
 
+/** Giden görüntünün önizleme kaynağı: yayın motoru sağlar, Stüdyo bağlanır. */
+interface Preview {
+    val eglContext: org.webrtc.EglBase.Context
+    val frameWidth: Int
+    val frameHeight: Int
+    fun add(sink: org.webrtc.VideoSink)
+    fun remove(sink: org.webrtc.VideoSink)
+}
+
 /** Arayüzün izlediği canlı durum (servis yazar, Stüdyo okur). */
 object Live {
     var phase by mutableStateOf<Phase>(Phase.Idle)
@@ -23,6 +32,8 @@ object Live {
     var kbps by mutableIntStateOf(0)
     /** Seçili sahne (Stüdyo yazar, yayın motoru okur). Yayın bitince ekrana döner. */
     var scene by mutableStateOf(Scene.SCREEN)
+    /** Yayın sürerken giden görüntünün önizleme kaynağı; yoksa null. */
+    var preview by mutableStateOf<Preview?>(null)
     /** Akış ekranda mı (balon o sırada gizlenir). Ana iş parçacığında değişir. */
     var appVisible = false
         set(value) { field = value; appVisibleListeners.toList().forEach { it(value) } }

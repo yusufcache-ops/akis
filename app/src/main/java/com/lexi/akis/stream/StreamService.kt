@@ -72,7 +72,7 @@ class StreamService : Service() {
                 override fun connected() = main.post { onConnected() }.let {}
                 override fun failed(message: String) = main.post { onFailed(message) }.let {}
                 override fun projectionStopped() = main.post { finish(Phase.Idle) }.let {}
-            }).also { it.start() }
+            }).also { it.start(); Live.preview = it }
             if (settings.bubble && android.provider.Settings.canDrawOverlays(this))
                 bubble = runCatching { Bubble(this) { finish(Phase.Idle) }.also { it.show() } }
                     .onFailure { Log.w(TAG, "Balon gösterilemedi", it) }.getOrNull()
@@ -122,6 +122,7 @@ class StreamService : Service() {
         val e = engine; engine = null
         bubble?.hide(); bubble = null
         layers?.hide(); layers = null
+        Live.preview = null
         Live.phase = end
         Live.kbps = 0
         Live.scene = Scene.SCREEN
@@ -134,6 +135,7 @@ class StreamService : Service() {
         main.removeCallbacksAndMessages(null)
         bubble?.hide(); bubble = null
         layers?.hide(); layers = null
+        Live.preview = null
         engine?.let { e -> engine = null; Thread { e.stop() }.start() }
         if (Live.busy) Live.phase = Phase.Idle
         super.onDestroy()
