@@ -23,7 +23,9 @@ object Live {
     var kbps by mutableIntStateOf(0)
     /** Seçili sahne (Stüdyo yazar, yayın motoru okur). Yayın bitince ekrana döner. */
     var scene by mutableStateOf(Scene.SCREEN)
-    /** Akış ekranda mı (balon o sırada gizlenir). */
-    var appVisible by mutableStateOf(false)
+    /** Akış ekranda mı (balon o sırada gizlenir). Ana iş parçacığında değişir. */
+    var appVisible = false
+        set(value) { field = value; onAppVisible?.invoke(value) }
+    var onAppVisible: ((Boolean) -> Unit)? = null
     val busy: Boolean get() = phase is Phase.Connecting || phase is Phase.Live
 }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.lexi.akis.data.CrashLog
 import com.lexi.akis.stream.Live
 import com.lexi.akis.ui.AppTheme
 import com.lexi.akis.ui.Backdrop
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT), SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
         setContent {
             AppTheme {
                 var tab by rememberSaveable { mutableIntStateOf(0) }

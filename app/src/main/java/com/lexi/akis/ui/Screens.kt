@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
+import com.lexi.akis.data.CrashLog
 import com.lexi.akis.stream.AudioBus
 import com.lexi.akis.stream.Live
 import com.lexi.akis.stream.Scene
@@ -426,7 +427,21 @@ fun SettingsScreen() {
             LgTextField("\"Ara verdik\" yazısı", s.brbText, { set(s.copy(brbText = it)) }, Modifier.padding(top = Lg.space3))
             LgTextField("\"Kapanış\" yazısı", s.endText, { set(s.copy(endText = it)) }, Modifier.padding(top = Lg.space3))
         }
-        Section("Uygulama") { UpdateSection() }
+        Section("Uygulama") {
+            UpdateSection()
+            // Çökme olduysa dökümü buradan kopyalanır
+            var crash by remember { mutableStateOf(CrashLog.read(ctx)) }
+            crash?.let { text ->
+                Text("Son çökmenin kaydı var", style = LgType.bodySm, color = c.dangerText, modifier = Modifier.padding(top = Lg.space4))
+                Row(Modifier.padding(top = Lg.space2), horizontalArrangement = Arrangement.spacedBy(Lg.space2)) {
+                    LgButton("Hatayı kopyala", {
+                        ctx.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Akış hata", text))
+                        Toast.makeText(ctx, "Kopyalandı", Toast.LENGTH_SHORT).show()
+                    })
+                    LgButton("Sil", { CrashLog.clear(ctx); crash = null }, kind = BtnKind.GHOST)
+                }
+            }
+        }
         Text("Akış ${BuildConfig.VERSION_NAME}", style = LgType.numSm, color = c.inkFaint, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = Lg.space5))
     }

@@ -1,4 +1,2 @@
-- Hızlı kontrol balonu geldi: yayın sürerken oyunun üstünde durur, süreyi gösterir
-- Balona dokununca menü açılır: mikrofonu sustur, sahne değiştir, yayını durdur
-- Balon sürüklenebilir ve en yakın kenara yapışır; Akış açıkken gizlenir
-- İlk yayında "Diğer uygulamaların üzerinde göster" izni istenir
+- Balon açıkken yayın başlatınca uygulamanın kapanması için düzeltme: Akış ekrandayken balon penceresi artık tümüyle gizleniyor
+- Uygulama çökerse hatanın kaydı tutulur; Ayarlar > Uygulama'dan kopyalanabilir

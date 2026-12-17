@@ -6,6 +6,7 @@ import android.graphics.PixelFormat
 import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -56,6 +57,8 @@ internal class Bubble(private val ctx: Context, private val onStop: () -> Unit) 
     private var onRight by mutableStateOf(true)
     /** Menü açıkken balonun pencere içindeki üst boşluğu (px): balon yerinden oynamasın. */
     private var pad by mutableIntStateOf(0)
+    /** Balon her yeniden göründüğünde artar: mikrofon durumu ayarlardan tazelenir. */
+    private var shown by mutableIntStateOf(0)
     /** Balonun ekrandaki üst konumu (px). */
     private var topY = (ctx.resources.displayMetrics.heightPixels * 0.35f).toInt()
     private var root: Root? = null
@@ -76,13 +79,20 @@ internal class Bubble(private val ctx: Context, private val onStop: () -> Unit) 
             addView(ComposeView(ctx).apply { setContent { AppTheme { Content() } } })
         }
         place()
+        // Akış ekrandayken pencere tümüyle gizlenir (boş, sıfır boyutlu pencere bırakılmaz)
+        view.visibility = if (Live.appVisible) View.GONE else View.VISIBLE
         wm.addView(view, lp)
         root = view
+        Live.onAppVisible = { visible ->
+            if (visible) toggle(false) else shown++
+            root?.visibility = if (visible) View.GONE else View.VISIBLE
+        }
     }
 
     fun hide() {
         val view = root ?: return
         root = null
+        Live.onAppVisible = null
         runCatching { wm.removeView(view) }
         registry.currentState = Lifecycle.State.DESTROYED
     }
@@ -104,12 +114,10 @@ internal class Bubble(private val ctx: Context, private val onStop: () -> Unit) 
     @Composable
     private fun Content() {
         val c = Lg.c
-        val hidden = Live.appVisible
-        var micOn by remember(hidden) { mutableStateOf(Settings.load(ctx).mic) }
+        var micOn by remember(shown) { mutableStateOf(Settings.load(ctx).mic) }
         val phase = Live.phase
         var now by remember { mutableStateOf(System.currentTimeMillis()) }
         LaunchedEffect(phase) { while (phase is Phase.Live) { now = System.currentTimeMillis(); delay(1000) } }
-        if (hidden) return
         val live = phase is Phase.Live
         val time = (phase as? Phase.Live)?.let { DateUtils.formatElapsedTime(((now - it.since) / 1000).coerceAtLeast(0)) } ?: "00:00"
         val dot = if (live) c.danger else c.warning
