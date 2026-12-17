@@ -1,2 +1,1 @@
-- Önizleme: yayın sürerken Stüdyo'daki yayın kartında sunucuya giden görüntü canlı görünür
-- Sahne değiştirince ("Ara verdik", "Kapanış") önizlemede hazır görüntüyü görürsün
+- Ses kanalı ayarı: Mono ya da Stereo (Ayarlar > Ses). Varsayılan Mono

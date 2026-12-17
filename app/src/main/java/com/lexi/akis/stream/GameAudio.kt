@@ -9,14 +9,14 @@ import android.media.projection.MediaProjection
 import android.util.Log
 
 /**
- * Oyunun (cihazın) sesini yakalar: tek kanal, 16 bit, [rate] Hz.
+ * Oyunun (cihazın) sesini yakalar: [channels] kanal (1 ya da 2, örnekler sıralı), 16 bit, [rate] Hz.
  * Ayrı bir iş parçacığı okur; karıştırıcı [read] ile çeker.
  * Mikrofon izni ister (Android kuralı) ve ekran paylaşımının MediaProjection'ını kullanır.
  */
 @SuppressLint("MissingPermission")
-internal class GameAudio(projection: MediaProjection, val rate: Int) {
+internal class GameAudio(projection: MediaProjection, val rate: Int, val channels: Int) {
     private val record: AudioRecord
-    private val jitter = JitterBuffer(cushion = rate * 40 / 1000, max = rate * 200 / 1000)
+    private val jitter = JitterBuffer(cushion = rate * 40 / 1000 * channels, max = rate * 200 / 1000 * channels)
     @Volatile private var running = true
     private val thread: Thread
 
@@ -26,20 +26,21 @@ internal class GameAudio(projection: MediaProjection, val rate: Int) {
             .addMatchingUsage(AudioAttributes.USAGE_GAME)
             .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
             .build()
+        val mask = if (channels == 2) AudioFormat.CHANNEL_IN_STEREO else AudioFormat.CHANNEL_IN_MONO
         val format = AudioFormat.Builder()
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
             .setSampleRate(rate)
-            .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+            .setChannelMask(mask)
             .build()
-        val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val min = AudioRecord.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT)
         record = AudioRecord.Builder()
             .setAudioFormat(format)
-            .setBufferSizeInBytes(maxOf(min, rate / 10 * 2)) // en az 100 ms
+            .setBufferSizeInBytes(maxOf(min, rate / 10 * 2 * channels)) // en az 100 ms
             .setAudioPlaybackCaptureConfig(config)
             .build()
         record.startRecording()
         thread = Thread({
-            val chunk = ShortArray(rate / 100) // 10 ms
+            val chunk = ShortArray(rate / 100 * channels) // 10 ms
             while (running) {
                 val n = record.read(chunk, 0, chunk.size)
                 if (n > 0) jitter.write(chunk, n)

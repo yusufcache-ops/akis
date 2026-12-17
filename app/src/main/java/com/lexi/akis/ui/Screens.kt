@@ -440,6 +440,8 @@ fun SettingsScreen() {
             ToggleRow("Mikrofon", s.mic) { set(s.copy(mic = it)) }
             FieldLabel("Ses bit hızı (kbps)")
             ChipRow(Settings.AUDIO_KBPS, s.audioKbps, { if (it == 0) "Otomatik" else "$it" }) { set(s.copy(audioKbps = it)) }
+            FieldLabel("Ses kanalı")
+            ChipRow(listOf(false, true), s.stereo, { if (it) "Stereo" else "Mono" }) { set(s.copy(stereo = it)) }
             FieldLabel("Mikrofon modu")
             ChipRow(listOf(false, true), s.micRaw, { if (it) "Ham" else "Standart" }) { set(s.copy(micRaw = it)) }
             Text(if (s.micRaw) "Ham: yankı ve gürültü süzgeci yok, ses olduğu gibi gider" else "Standart: telefonun yankı ve gürültü süzgeci açık",

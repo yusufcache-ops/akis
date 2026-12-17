@@ -58,6 +58,7 @@ internal class Engine(
     // Mikrofon verisi sunucuya gitmeden önce onMicBuffer'dan geçer (seviye + oyun sesi)
     private val adm = JavaAudioDeviceModule.builder(ctx)
         .setAudioBufferCallback { buffer, format, channels, rate, bytes, time -> onMicBuffer(buffer, format, channels, rate, bytes); time }
+        .setUseStereoInput(s.stereo)
         .apply {
             // Ham mikrofon: görüşme kaynağı yerine düz mikrofon, telefonun yankı/gürültü süzgeçleri kapalı
             if (s.micRaw) {
@@ -176,7 +177,7 @@ internal class Engine(
         // WebRTC'nin mikrofon için seçtiği hızla aynı
         val rate = ctx.getSystemService(AudioManager::class.java)
             .getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 48000
-        game = runCatching { GameAudio(projection, rate) }
+        game = runCatching { GameAudio(projection, rate, if (s.stereo) 2 else 1) }
             .onFailure { Log.w(TAG, "Oyun sesi yakalanamadı", it) }.getOrNull()
     }
 
@@ -188,7 +189,7 @@ internal class Engine(
         val n = minOf(bytes / 2, view.capacity())
         if (micPcm.size < n) { micPcm = ShortArray(n); gamePcm = ShortArray(n) }
         view.position(0); view.get(micPcm, 0, n)
-        val g = game?.takeIf { channels == 1 && it.rate == rate }
+        val g = game?.takeIf { it.channels == channels && it.rate == rate }
         g?.read(gamePcm, n)
         mix(micPcm, if (g != null) gamePcm else null, n, AudioBus.micGain, AudioBus.gameGain, peaks)
         view.position(0); view.put(micPcm, 0, n)
@@ -258,7 +259,7 @@ internal class Engine(
             override fun onCreateSuccess(d: SessionDescription) {
                 conn.setLocalDescription(object : Sdp() {
                     override fun onSetFailure(e: String?) = events.failed("Yayın başlatılamadı: $e")
-                }, d)
+                }, if (s.stereo) SessionDescription(d.type, stereoSdp(d.description)) else d)
                 // Aday toplama uzarsa beklemeden gönder
                 Thread { Thread.sleep(3000); sendOffer(sent) }.start()
             }
@@ -277,7 +278,7 @@ internal class Engine(
                 if (stopped) { a.resource?.let { Whip.delete(it, s.streamKey.trim()) }; return@Thread }
                 conn.setRemoteDescription(object : Sdp() {
                     override fun onSetFailure(e: String?) = events.failed("Sunucunun cevabı anlaşılamadı.")
-                }, SessionDescription(SessionDescription.Type.ANSWER, a.sdp))
+                }, SessionDescription(SessionDescription.Type.ANSWER, if (s.stereo) stereoSdp(a.sdp) else a.sdp))
             } catch (e: WhipException) {
                 events.failed(e.message ?: "Sunucu yayını kabul etmedi.")
             } catch (e: Exception) {

@@ -112,6 +112,18 @@ class AkisTest {
         assertTrue(Settings(bubble = false, alertUrl = "x.y").needsOverlay); assertFalse(Settings(bubble = false).needsOverlay)
     }
 
+    @Test fun stereoSdp() {
+        val f: (String) -> String = { com.lexi.akis.stream.stereoSdp(it) }
+        val base = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111 0\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 minptime=10;useinbandfec=1\r\na=rtpmap:0 PCMU/8000\r\n"
+        val out = f(base)
+        assertTrue("a=fmtp:111 minptime=10;useinbandfec=1;sprop-stereo=1;stereo=1\r\n" in out)
+        assertTrue("a=rtpmap:0 PCMU/8000\r\n" in out)
+        // İkinci kez uygulanınca değişmez; fmtp yoksa eklenir; Opus yoksa dokunulmaz
+        assertEquals(out, f(out))
+        assertEquals("a=rtpmap:96 opus/48000/2\na=fmtp:96 stereo=1;sprop-stereo=1\na=mid:0", f("a=rtpmap:96 opus/48000/2\na=mid:0"))
+        assertEquals("m=video 9\r\na=rtpmap:102 H264/90000", f("m=video 9\r\na=rtpmap:102 H264/90000"))
+    }
+
     @Test fun sesTamponu() {
         val j = com.lexi.akis.stream.JitterBuffer(cushion = 4, max = 8)
         val out = ShortArray(2)

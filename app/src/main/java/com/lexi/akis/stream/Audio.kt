@@ -79,3 +79,26 @@ internal class JitterBuffer(private val cushion: Int, private val max: Int) {
         return true
     }
 }
+
+/**
+ * SDP'de Opus'u stereo olarak işaretler (stereo=1; sprop-stereo=1).
+ * Teklifte "stereo gönderiyorum", cevapta "stereo kodla" anlamına gelir; Opus yoksa metin değişmez.
+ */
+fun stereoSdp(sdp: String): String {
+    val nl = if ("\r\n" in sdp) "\r\n" else "\n"
+    val lines = sdp.split(nl).toMutableList()
+    val pts = lines.mapNotNull { Regex("^a=rtpmap:(\\d+) opus/48000", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1) }
+    for (pt in pts) {
+        val i = lines.indexOfFirst { it.startsWith("a=fmtp:$pt ") }
+        if (i >= 0) {
+            var l = lines[i]
+            if ("sprop-stereo=" !in l) l += ";sprop-stereo=1"
+            if (!Regex("[ ;]stereo=").containsMatchIn(l)) l += ";stereo=1"
+            lines[i] = l
+        } else {
+            val at = lines.indexOfFirst { it.startsWith("a=rtpmap:$pt ") }
+            lines.add(at + 1, "a=fmtp:$pt stereo=1;sprop-stereo=1")
+        }
+    }
+    return lines.joinToString(nl)
+}

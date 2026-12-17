@@ -30,6 +30,8 @@ data class Settings(
     val audioKbps: Int = 0,
     /** Ham mikrofon: telefonun ve WebRTC'nin ses işlemesi (yankı, gürültü) kapalı. */
     val micRaw: Boolean = false,
+    /** Ses iki kanal (stereo) gider; kapalıysa tek kanal. */
+    val stereo: Boolean = false,
     /** Yayında oyunun üstünde gösterilecek sohbet ve uyarı sayfaları; boşsa kapalı. */
     val chatUrl: String = "",
     val alertUrl: String = "",
@@ -53,7 +55,7 @@ data class Settings(
             .putString("ara_yazi", brbText).putString("kapanis_yazi", endText)
             .putInt("bit_hizi", videoKbpsCustom).putBoolean("cbr", cbr)
             .putInt("anahtar_kare", keyframeSec).putInt("ses_bit_hizi", audioKbps)
-            .putBoolean("mikrofon_ham", micRaw).putString("sohbet_adres", chatUrl).putString("uyari_adres", alertUrl)
+            .putBoolean("mikrofon_ham", micRaw).putBoolean("stereo", stereo).putString("sohbet_adres", chatUrl).putString("uyari_adres", alertUrl)
             .apply()
     }
 
@@ -91,6 +93,7 @@ data class Settings(
                 keyframeSec = p.getInt("anahtar_kare", 0).takeIf { it in KEYFRAME_SEC } ?: 0,
                 audioKbps = p.getInt("ses_bit_hizi", 0).takeIf { it in AUDIO_KBPS } ?: 0,
                 micRaw = p.getBoolean("mikrofon_ham", d.micRaw),
+                stereo = p.getBoolean("stereo", d.stereo),
                 chatUrl = p.getString("sohbet_adres", "") ?: "",
                 alertUrl = p.getString("uyari_adres", "") ?: "",
             )
