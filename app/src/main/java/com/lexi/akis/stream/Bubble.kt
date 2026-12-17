@@ -76,7 +76,8 @@ internal class Bubble(private val ctx: Context, private val onStop: () -> Unit) 
         val view = Root(ctx).apply {
             setViewTreeLifecycleOwner(this@Bubble)
             setViewTreeSavedStateRegistryOwner(this@Bubble)
-            addView(ComposeView(ctx).apply { setContent { AppTheme { Content() } } })
+            // Dikkat: burada adı "Content" olan bir işlev ComposeView'in kendi Content()'ine gider ve sonsuz döngüye girer
+            addView(ComposeView(ctx).apply { setContent { AppTheme { this@Bubble.BubbleContent() } } })
         }
         place()
         // Akış ekrandayken pencere tümüyle gizlenir (boş, sıfır boyutlu pencere bırakılmaz)
@@ -112,7 +113,7 @@ internal class Bubble(private val ctx: Context, private val onStop: () -> Unit) 
     }
 
     @Composable
-    private fun Content() {
+    private fun BubbleContent() {
         val c = Lg.c
         var micOn by remember(shown) { mutableStateOf(Settings.load(ctx).mic) }
         val phase = Live.phase

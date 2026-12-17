@@ -435,8 +435,8 @@ fun SettingsScreen() {
                 Text("Son çökmenin kaydı var", style = LgType.bodySm, color = c.dangerText, modifier = Modifier.padding(top = Lg.space4))
                 Row(Modifier.padding(top = Lg.space2), horizontalArrangement = Arrangement.spacedBy(Lg.space2)) {
                     LgButton("Hatayı kopyala", {
-                        ctx.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Akış hata", text))
-                        Toast.makeText(ctx, "Kopyalandı", Toast.LENGTH_SHORT).show()
+                        val ok = runCatching { ctx.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Akış hata", text)) }.isSuccess
+                        Toast.makeText(ctx, if (ok) "Kopyalandı" else "Kopyalanamadı", Toast.LENGTH_SHORT).show()
                     })
                     LgButton("Sil", { CrashLog.clear(ctx); crash = null }, kind = BtnKind.GHOST)
                 }

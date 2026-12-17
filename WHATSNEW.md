@@ -1,2 +1,2 @@
-- Balon açıkken yayın başlatınca uygulamanın kapanması için düzeltme: Akış ekrandayken balon penceresi artık tümüyle gizleniyor
-- Uygulama çökerse hatanın kaydı tutulur; Ayarlar > Uygulama'dan kopyalanabilir
+- Balon açıkken yayın başlatınca uygulamanın kapanması düzeltildi
+- Hata kaydını kopyalarken uygulamanın kapanması düzeltildi
