@@ -1,3 +1,2 @@
-- Yeni yayın ayarları (Ayarlar > Görüntü): elle bit hızı, sabit bit hızı (CBR), anahtar kare aralığı
-- Yeni ses ayarı (Ayarlar > Ses): ses bit hızı
-- Hepsi varsayılan olarak "Otomatik": dokunmazsan yayın eskisi gibi çalışır
+- Yayın katmanları: Ayarlar'a sohbet katmanı ve yayın uyarıları adresi eklendi; yayında oyunun üstünde görünürler (sohbet sol altta, uyarılar üst ortada)
+- Mikrofon modu: Standart ya da Ham (Ayarlar > Ses)

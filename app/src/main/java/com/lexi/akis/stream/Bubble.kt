@@ -62,6 +62,10 @@ internal class Bubble(private val ctx: Context, private val onStop: () -> Unit) 
     /** Balonun ekrandaki üst konumu (px). */
     private var topY = (ctx.resources.displayMetrics.heightPixels * 0.35f).toInt()
     private var root: Root? = null
+    private val onAppVisible: (Boolean) -> Unit = { visible ->
+        if (visible) toggle(false) else shown++
+        root?.visibility = if (visible) View.GONE else View.VISIBLE
+    }
     private val lp = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -84,16 +88,13 @@ internal class Bubble(private val ctx: Context, private val onStop: () -> Unit) 
         view.visibility = if (Live.appVisible) View.GONE else View.VISIBLE
         wm.addView(view, lp)
         root = view
-        Live.onAppVisible = { visible ->
-            if (visible) toggle(false) else shown++
-            root?.visibility = if (visible) View.GONE else View.VISIBLE
-        }
+        Live.appVisibleListeners += onAppVisible
     }
 
     fun hide() {
         val view = root ?: return
         root = null
-        Live.onAppVisible = null
+        Live.appVisibleListeners -= onAppVisible
         runCatching { wm.removeView(view) }
         registry.currentState = Lifecycle.State.DESTROYED
     }

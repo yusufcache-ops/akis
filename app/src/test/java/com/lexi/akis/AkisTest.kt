@@ -95,6 +95,23 @@ class AkisTest {
         assertTrue(k.due(12_500, forced = true)); assertFalse(k.due(14_000)); assertTrue(k.due(14_500))
     }
 
+    @Test fun katmanlar() {
+        // Adres: boş kapalı, şemasız https, http/https dışı ve boşluklu reddedilir
+        assertNull(com.lexi.akis.stream.layerUrl("  "))
+        assertEquals("https://eggarcade.org/sohbet?k=1", com.lexi.akis.stream.layerUrl(" eggarcade.org/sohbet?k=1 "))
+        assertEquals("http://a.b/c", com.lexi.akis.stream.layerUrl("http://a.b/c"))
+        assertNull(com.lexi.akis.stream.layerUrl("file:///sdcard/x.html")); assertNull(com.lexi.akis.stream.layerUrl("a b.com"))
+        // Yer: ekranın içinde kalır; sohbet solda altta, uyarılar ortada üstte; ikisi çakışmaz
+        for ((w, h) in listOf(1080 to 2340, 2340 to 1080)) {
+            val chat = com.lexi.akis.stream.layerBounds(com.lexi.akis.stream.LayerKind.CHAT, w, h)
+            val alerts = com.lexi.akis.stream.layerBounds(com.lexi.akis.stream.LayerKind.ALERTS, w, h)
+            for (b in listOf(chat, alerts)) assertTrue(b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= h && b.w > 0 && b.h > 0)
+            assertEquals(0, chat.x); assertTrue(chat.y > h / 3)
+            assertEquals((w - alerts.w) / 2, alerts.x); assertTrue(alerts.y + alerts.h <= chat.y)
+        }
+        assertTrue(Settings(bubble = false, alertUrl = "x.y").needsOverlay); assertFalse(Settings(bubble = false).needsOverlay)
+    }
+
     @Test fun sesTamponu() {
         val j = com.lexi.akis.stream.JitterBuffer(cushion = 4, max = 8)
         val out = ShortArray(2)

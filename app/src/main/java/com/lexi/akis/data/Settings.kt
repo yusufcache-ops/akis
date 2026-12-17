@@ -28,9 +28,17 @@ data class Settings(
     val keyframeSec: Int = 0,
     /** Ses bit hızı (kbps); 0 ise otomatik. */
     val audioKbps: Int = 0,
+    /** Ham mikrofon: telefonun ve WebRTC'nin ses işlemesi (yankı, gürültü) kapalı. */
+    val micRaw: Boolean = false,
+    /** Yayında oyunun üstünde gösterilecek sohbet ve uyarı sayfaları; boşsa kapalı. */
+    val chatUrl: String = "",
+    val alertUrl: String = "",
 ) {
     /** Yayına başlamak için sunucu ve anahtar dolu olmalı. */
     val ready: Boolean get() = serverUrl.isNotBlank() && streamKey.isNotBlank()
+
+    /** Balon ya da katmanlar için "üstte gösterme" izni gerekiyor mu. */
+    val needsOverlay: Boolean get() = bubble || chatUrl.isNotBlank() || alertUrl.isNotBlank()
 
     /** Kaliteye ve kare hızına göre önerilen görüntü bit hızı (kbps). */
     val videoKbps: Int get() = if (videoKbpsCustom > 0) videoKbpsCustom.coerceIn(MIN_KBPS, MAX_KBPS) else recommendedKbps(quality, fps)
@@ -45,6 +53,7 @@ data class Settings(
             .putString("ara_yazi", brbText).putString("kapanis_yazi", endText)
             .putInt("bit_hizi", videoKbpsCustom).putBoolean("cbr", cbr)
             .putInt("anahtar_kare", keyframeSec).putInt("ses_bit_hizi", audioKbps)
+            .putBoolean("mikrofon_ham", micRaw).putString("sohbet_adres", chatUrl).putString("uyari_adres", alertUrl)
             .apply()
     }
 
@@ -81,6 +90,9 @@ data class Settings(
                 cbr = p.getBoolean("cbr", d.cbr),
                 keyframeSec = p.getInt("anahtar_kare", 0).takeIf { it in KEYFRAME_SEC } ?: 0,
                 audioKbps = p.getInt("ses_bit_hizi", 0).takeIf { it in AUDIO_KBPS } ?: 0,
+                micRaw = p.getBoolean("mikrofon_ham", d.micRaw),
+                chatUrl = p.getString("sohbet_adres", "") ?: "",
+                alertUrl = p.getString("uyari_adres", "") ?: "",
             )
         }
 

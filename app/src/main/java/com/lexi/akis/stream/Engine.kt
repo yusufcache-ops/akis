@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.util.Log
 import com.lexi.akis.data.Settings
@@ -57,6 +58,14 @@ internal class Engine(
     // Mikrofon verisi sunucuya gitmeden önce onMicBuffer'dan geçer (seviye + oyun sesi)
     private val adm = JavaAudioDeviceModule.builder(ctx)
         .setAudioBufferCallback { buffer, format, channels, rate, bytes, time -> onMicBuffer(buffer, format, channels, rate, bytes); time }
+        .apply {
+            // Ham mikrofon: görüşme kaynağı yerine düz mikrofon, telefonun yankı/gürültü süzgeçleri kapalı
+            if (s.micRaw) {
+                setAudioSource(MediaRecorder.AudioSource.MIC)
+                setUseHardwareAcousticEchoCanceler(false)
+                setUseHardwareNoiseSuppressor(false)
+            }
+        }
         .createAudioDeviceModule()
     private val factory: PeerConnectionFactory
     private val helper: SurfaceTextureHelper
@@ -114,7 +123,7 @@ internal class Engine(
         AudioBus.apply(s)
         // Oyun sesi varken yazılımsal gürültü/yankı/seviye işleme kapalı: müziği bozmasın
         val audio = MediaConstraints().apply {
-            if (s.gameAudio) listOf("googEchoCancellation", "googAutoGainControl", "googNoiseSuppression", "googHighpassFilter")
+            if (s.gameAudio || s.micRaw) listOf("googEchoCancellation", "googAutoGainControl", "googNoiseSuppression", "googHighpassFilter")
                 .forEach { mandatory.add(MediaConstraints.KeyValuePair(it, "false")) }
         }
         audioSource = factory.createAudioSource(audio)

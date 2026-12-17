@@ -181,14 +181,14 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
         }
         if (need.isEmpty()) askCapture() else permissions.launch(need.toTypedArray())
     }
-    // Balon açıksa ve izni yoksa önce sistemin izin ekranı açılır; dönünce yayın akışı sürer
+    // Balon ya da katman açıksa ve izni yoksa önce sistemin izin ekranı açılır; dönünce yayın akışı sürer
     val overlay = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (!android.provider.Settings.canDrawOverlays(ctx))
-            Toast.makeText(ctx, "Balon izni verilmedi: yayın balonsuz başlar. İstemiyorsan Ayarlar'dan balonu kapat.", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, "Üstte gösterme izni verilmedi: yayın balon ve katmanlar olmadan başlar.", Toast.LENGTH_LONG).show()
         startStream()
     }
     fun start() {
-        if (s.bubble && !android.provider.Settings.canDrawOverlays(ctx))
+        if (s.needsOverlay && !android.provider.Settings.canDrawOverlays(ctx))
             overlay.launch(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))
         else startStream()
     }
@@ -430,12 +430,22 @@ fun SettingsScreen() {
             ToggleRow("Mikrofon", s.mic) { set(s.copy(mic = it)) }
             FieldLabel("Ses bit hızı (kbps)")
             ChipRow(Settings.AUDIO_KBPS, s.audioKbps, { if (it == 0) "Otomatik" else "$it" }) { set(s.copy(audioKbps = it)) }
+            FieldLabel("Mikrofon modu")
+            ChipRow(listOf(false, true), s.micRaw, { if (it) "Ham" else "Standart" }) { set(s.copy(micRaw = it)) }
+            Text(if (s.micRaw) "Ham: yankı ve gürültü süzgeci yok, ses olduğu gibi gider" else "Standart: telefonun yankı ve gürültü süzgeci açık",
+                style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
         }
         Section("Yayın sırasında") {
             ToggleRow("Hızlı kontrol balonu", s.bubble, desc = "Oyunun üstünde: sustur, sahne değiştir, durdur") { set(s.copy(bubble = it)) }
             ToggleRow("Bağlantı koparsa yeniden bağlan", s.reconnect) { set(s.copy(reconnect = it)) }
             LgTextField("\"Ara verdik\" yazısı", s.brbText, { set(s.copy(brbText = it)) }, Modifier.padding(top = Lg.space3))
             LgTextField("\"Kapanış\" yazısı", s.endText, { set(s.copy(endText = it)) }, Modifier.padding(top = Lg.space3))
+            LgTextField("Sohbet katmanı adresi", s.chatUrl, { set(s.copy(chatUrl = it.trim())) }, Modifier.padding(top = Lg.space3),
+                placeholder = "Boşsa kapalı", keyboardType = KeyboardType.Uri)
+            LgTextField("Yayın uyarıları adresi", s.alertUrl, { set(s.copy(alertUrl = it.trim())) }, Modifier.padding(top = Lg.space3),
+                placeholder = "Boşsa kapalı", keyboardType = KeyboardType.Uri)
+            Text("Katmanlar yayında oyunun üstünde görünür: sohbet sol altta, uyarılar üst ortada",
+                style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
         }
         Section("Uygulama") {
             UpdateSection()

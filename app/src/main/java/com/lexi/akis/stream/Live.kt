@@ -25,7 +25,7 @@ object Live {
     var scene by mutableStateOf(Scene.SCREEN)
     /** Akış ekranda mı (balon o sırada gizlenir). Ana iş parçacığında değişir. */
     var appVisible = false
-        set(value) { field = value; onAppVisible?.invoke(value) }
-    var onAppVisible: ((Boolean) -> Unit)? = null
+        set(value) { field = value; appVisibleListeners.toList().forEach { it(value) } }
+    val appVisibleListeners = mutableListOf<(Boolean) -> Unit>()
     val busy: Boolean get() = phase is Phase.Connecting || phase is Phase.Live
 }
