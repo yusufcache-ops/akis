@@ -1,3 +1,4 @@
-- Sahneler geldi: Stüdyo'dan "Ara verdik" ya da "Kapanış" seçince ekran yerine yazılı hazır görüntü yayınlanır
-- "Ekran"a dönünce yayın kaldığı yerden ekranı göstermeye devam eder
-- Sahnelerdeki yazılar Ayarlar'daki "Ara verdik" ve "Kapanış" yazılarından gelir
+- Hızlı kontrol balonu geldi: yayın sürerken oyunun üstünde durur, süreyi gösterir
+- Balona dokununca menü açılır: mikrofonu sustur, sahne değiştir, yayını durdur
+- Balon sürüklenebilir ve en yakın kenara yapışır; Akış açıkken gizlenir
+- İlk yayında "Diğer uygulamaların üzerinde göster" izni istenir

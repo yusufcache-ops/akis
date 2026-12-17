@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.lexi.akis.stream.Live
 import com.lexi.akis.ui.AppTheme
 import com.lexi.akis.ui.Backdrop
 import com.lexi.akis.ui.NavBar
@@ -46,6 +47,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Live.appVisible = true
         Updater.check()
+    }
+
+    override fun onStop() {
+        Live.appVisible = false
+        super.onStop()
     }
 }

@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -151,6 +152,8 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
     val ctx = LocalContext.current
     var s by remember { mutableStateOf(Settings.load(ctx)) }
     fun setAudio(n: Settings) { s = n; n.save(ctx); AudioBus.apply(n) }
+    // Balondan değişen ayar (mikrofon) uygulamaya dönünce görünsün
+    LifecycleResumeEffect(Unit) { s = Settings.load(ctx); onPauseOrDispose {} }
     val phase = Live.phase
 
     // Yayın süresi: canlıyken saniyede bir yenilenir
@@ -170,12 +173,23 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
             Toast.makeText(ctx, "Mikrofon izni yok: yayın sessiz gidecek (oyun sesi de bu izni ister).", Toast.LENGTH_LONG).show()
         askCapture()
     }
-    fun start() {
+    fun startStream() {
         val need = buildList {
             if ((s.mic || s.gameAudio) && ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) add(Manifest.permission.POST_NOTIFICATIONS)
         }
         if (need.isEmpty()) askCapture() else permissions.launch(need.toTypedArray())
+    }
+    // Balon açıksa ve izni yoksa önce sistemin izin ekranı açılır; dönünce yayın akışı sürer
+    val overlay = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (!android.provider.Settings.canDrawOverlays(ctx))
+            Toast.makeText(ctx, "Balon izni verilmedi: yayın balonsuz başlar. İstemiyorsan Ayarlar'dan balonu kapat.", Toast.LENGTH_LONG).show()
+        startStream()
+    }
+    fun start() {
+        if (s.bubble && !android.provider.Settings.canDrawOverlays(ctx))
+            overlay.launch(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))
+        else startStream()
     }
 
     val (statusText, statusColor, dot) = when (phase) {
