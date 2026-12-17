@@ -31,53 +31,43 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** Sayfa iskeleti: üstte başlık, kaydırılan içerik, altta menüye yer. Zemin arkadaki Backdrop'tan gelir. */
+/** Sayfa iskeleti: kaydırılan içerik. Başlık üstteki sabit [TitleTabs]'tedir; zemin arkadaki Backdrop'tan gelir. */
 @Composable
-fun Page(title: String, subtitle: String? = null, action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Page(subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Lg.c
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
-            .statusBarsPadding().padding(horizontal = Lg.space4).padding(top = 72.dp, bottom = 128.dp),
+            .navigationBarsPadding().padding(horizontal = Lg.space4).padding(top = 12.dp, bottom = 40.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                
-                Text(title, style = LgType.hero, color = c.ink)
-            }
-            action?.invoke()
-        }
-        if (subtitle != null) Text(subtitle, style = LgType.section, color = c.inkMuted, modifier = Modifier.padding(top = 8.dp))
+        if (subtitle != null) Text(subtitle, style = LgType.section, color = c.inkMuted, modifier = Modifier.padding(start = Lg.space3))
         content()
     }
 }
 
-/** Alt menü: Bara cam hapı, seçili sekme mavi zeminli. */
+/**
+ * Üstteki başlık sekmeleri: sayfa adları yan yana büyük başlık olarak durur.
+ * [position] kaydırmayla birlikte değişen sayfa konumudur (0 = ilk sayfa, 0.5 = iki sayfanın ortası);
+ * bulunulan sayfa koyu ve altı çizgili, diğeri soluk görünür.
+ */
 @Composable
-fun NavBar(selected: Int, onSelect: (Int) -> Unit) {
+fun TitleTabs(titles: List<String>, position: Float, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = Lg.c
-    val tabs = listOf(Triple(LgIcons.Cast, "Stüdyo", 0), Triple(LgIcons.Settings, "Ayarlar", 1))
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
-        Row(
-            Modifier.fillMaxWidth().height(68.dp).glass(c, RoundedCornerShape(999.dp), elevation = 16.dp)
-                .background(Color.White.copy(alpha = 0.10f)).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEach { (icon, label, i) ->
-                val on = i == selected
-                val bg by animateColorAsState(if (on) c.brandDeep else Color.Transparent, tween(Lg.durBase), label = "tab")
-                val tint by animateColorAsState(if (on) c.onBrandDeep else c.inkMuted, tween(Lg.durBase), label = "tabTint")
-                Column(
-                    Modifier.weight(1f).padding(horizontal = 2.dp).height(54.dp).clip(RoundedCornerShape(999.dp)).background(bg)
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.height(3.dp))
-                    Text(label, style = LgType.caption, color = tint, maxLines = 1)
-                }
+    Row(modifier.padding(horizontal = Lg.space4 + Lg.space3), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        titles.forEachIndexed { i, title ->
+            val on = (1f - kotlin.math.abs(position - i)).coerceIn(0f, 1f)
+            Column(
+                Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) }
+                    .semantics { selected = on > 0.5f; role = Role.Tab },
+            ) {
+                Text(title, style = LgType.hero, color = lerp(Color(0xFF7A869F), c.ink, on), maxLines = 1)
+                Box(Modifier.padding(top = 6.dp).size(width = 28.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(c.brand.copy(alpha = on)))
             }
         }
     }

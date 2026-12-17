@@ -1,1 +1,3 @@
-- Ses kanalı ayarı: Mono ya da Stereo (Ayarlar > Ses). Varsayılan Mono
+- Yeni gezinme: alt panel kalktı; "Stüdyo" ve "Ayarlar" üstte iki büyük başlık, sayfalar yana kaydırılarak değişir
+- Ayarlar yeniden düzenlendi: altı grupluk kısa liste (Bağlantı, Görüntü, Ses, Sahneler, Katmanlar, Uygulama); her grup kendi sayfasında açılır
+- Her grubun satırında o anki ayarların özeti görünür

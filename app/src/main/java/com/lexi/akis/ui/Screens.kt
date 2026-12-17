@@ -20,6 +20,8 @@ import kotlinx.coroutines.delay
 import android.net.Uri
 import android.provider.Settings as SysSettings
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -205,7 +207,7 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
         Phase.Idle -> if (s.ready) "Hazır" else "Önce bağlantı ayarlarını gir"
         else -> statusText
     }
-    Page(title = "Stüdyo", subtitle = subtitle) {
+    Page(subtitle = subtitle) {
         // Yayın kartı: sağ üstte hafif ışık lekesi (hatada kırmızımsı)
         val glow = if (phase is Phase.Error) Color(0x8CFFB3BB) else Color(0x8C6FA4FF)
         Column(Modifier.padding(top = Lg.space5).fillMaxWidth().glass(c, RoundedCornerShape(Lg.radiusCard))
@@ -403,79 +405,162 @@ private fun Stat(label: String, value: String, unit: String, modifier: Modifier)
     }
 }
 
-/** Ayarlar: her değişiklik anında kaydedilir. */
+/** Ayar grupları: Ayarlar'da kısa bir liste olarak görünür, her biri kendi sayfasında açılır. */
+private enum class SettingsGroup(val title: String, val icon: ImageVector) {
+    LINK("Bağlantı", LgIcons.Globe), VIDEO("Görüntü", LgIcons.Video), AUDIO("Ses", LgIcons.Volume),
+    SCENES("Sahneler", LgIcons.Grid), LAYERS("Katmanlar", LgIcons.Layers), APP("Uygulama", LgIcons.Info),
+}
+
+/** Liste satırında grubun o anki durumunu özetleyen kısa yazı. */
+private fun summary(g: SettingsGroup, s: Settings, crash: Boolean): String = when (g) {
+    SettingsGroup.LINK -> s.serverUrl.substringAfter("://").substringBefore('/').ifBlank { "Sunucu girilmedi" } +
+        " · " + if (s.streamKey.isBlank()) "anahtar yok" else "anahtar girildi"
+    SettingsGroup.VIDEO -> "${s.quality.label} · ${s.fps} fps · ${if (s.portrait) "Dikey" else "Yatay"} · ${s.videoKbps} kbps"
+    SettingsGroup.AUDIO -> when {
+        s.gameAudio && s.mic -> "Oyun sesi ve mikrofon"
+        s.gameAudio -> "Yalnızca oyun sesi"
+        s.mic -> "Yalnızca mikrofon"
+        else -> "Ses kapalı"
+    } + " · " + if (s.stereo) "Stereo" else "Mono"
+    SettingsGroup.SCENES -> "Ara verdik ve Kapanış yazıları"
+    SettingsGroup.LAYERS -> (if (s.bubble) "Balon açık" else "Balon kapalı") + " · " + when {
+        s.chatUrl.isNotBlank() && s.alertUrl.isNotBlank() -> "sohbet ve uyarı açık"
+        s.chatUrl.isNotBlank() -> "sohbet açık"
+        s.alertUrl.isNotBlank() -> "uyarı açık"
+        else -> "katman yok"
+    }
+    SettingsGroup.APP -> "Akış ${BuildConfig.VERSION_NAME}" + if (crash) " · hata kaydı var" else ""
+}
+
+/** Ayarlar: gruplar listesi; bir gruba dokununca o grubun sayfası açılır. [onDetail] grup sayfası açıkken true verir. */
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(onDetail: (Boolean) -> Unit = {}) {
     val c = Lg.c
     val ctx = LocalContext.current
     var s by remember { mutableStateOf(Settings.load(ctx)) }
     fun set(n: Settings) { s = n; n.save(ctx); AudioBus.apply(n) }
+    var crash by remember { mutableStateOf(CrashLog.read(ctx)) }
+    var group by remember { mutableStateOf<SettingsGroup?>(null) }
+    LaunchedEffect(group) { onDetail(group != null) }
+    DisposableEffect(Unit) { onDispose { onDetail(false) } }
+    BackHandler(enabled = group != null) { group = null }
+    val busyNote = if (Live.busy) "Değişiklikler sonraki yayında geçerli olur" else null
 
-    Page(title = "Ayarlar", subtitle = if (Live.busy) "Değişiklikler sonraki yayında geçerli olur" else null) {
-        Section("Bağlantı") {
-            LgTextField("Sunucu adresi", s.serverUrl, { set(s.copy(serverUrl = it.trim())) },
-                placeholder = Settings.DEFAULT_SERVER, keyboardType = KeyboardType.Uri)
-            LgTextField("Yayın anahtarı", s.streamKey, { set(s.copy(streamKey = it.trim())) }, Modifier.padding(top = Lg.space3),
-                placeholder = "Eggarcade'deki yayın anahtarı", password = true)
-        }
-        Section("Görüntü") {
-            FieldLabel("Kalite")
-            ChipRow(Quality.entries, s.quality, { it.label }) { set(s.copy(quality = it)) }
-            FieldLabel("Kare hızı")
-            ChipRow(Settings.FPS, s.fps, { "$it fps" }) { set(s.copy(fps = it)) }
-            FieldLabel("Yön")
-            ChipRow(listOf(true, false), s.portrait, { if (it) "Dikey" else "Yatay" }) { set(s.copy(portrait = it)) }
-            val auto = Settings.recommendedKbps(s.quality, s.fps)
-            LgTextField("Bit hızı (kbps)", if (s.videoKbpsCustom > 0) s.videoKbpsCustom.toString() else "",
-                { t -> set(s.copy(videoKbpsCustom = t.filter(Char::isDigit).take(5).toIntOrNull() ?: 0)) },
-                Modifier.padding(top = Lg.space3), placeholder = "Otomatik: $auto", keyboardType = KeyboardType.Number)
-            Text("Boş bırakırsan otomatik. Geçerli aralık ${Settings.MIN_KBPS}–${Settings.MAX_KBPS}; şu an ${s.videoKbps} kbps",
-                style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
-            ToggleRow("Sabit bit hızı (CBR)", s.cbr, desc = "Ağ zayıflasa da bit hızı düşürülmez") { set(s.copy(cbr = it)) }
-            FieldLabel("Anahtar kare aralığı")
-            ChipRow(Settings.KEYFRAME_SEC, s.keyframeSec, { if (it == 0) "Otomatik" else "$it sn" }) { set(s.copy(keyframeSec = it)) }
-        }
-        Section("Ses") {
-            ToggleRow("Oyun sesi", s.gameAudio) { set(s.copy(gameAudio = it)) }
-            ToggleRow("Mikrofon", s.mic) { set(s.copy(mic = it)) }
-            FieldLabel("Ses bit hızı (kbps)")
-            ChipRow(Settings.AUDIO_KBPS, s.audioKbps, { if (it == 0) "Otomatik" else "$it" }) { set(s.copy(audioKbps = it)) }
-            FieldLabel("Ses kanalı")
-            ChipRow(listOf(false, true), s.stereo, { if (it) "Stereo" else "Mono" }) { set(s.copy(stereo = it)) }
-            FieldLabel("Mikrofon modu")
-            ChipRow(listOf(false, true), s.micRaw, { if (it) "Ham" else "Standart" }) { set(s.copy(micRaw = it)) }
-            Text(if (s.micRaw) "Ham: yankı ve gürültü süzgeci yok, ses olduğu gibi gider" else "Standart: telefonun yankı ve gürültü süzgeci açık",
-                style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
-        }
-        Section("Yayın sırasında") {
-            ToggleRow("Hızlı kontrol balonu", s.bubble, desc = "Oyunun üstünde: sustur, sahne değiştir, durdur") { set(s.copy(bubble = it)) }
-            ToggleRow("Bağlantı koparsa yeniden bağlan", s.reconnect) { set(s.copy(reconnect = it)) }
-            LgTextField("\"Ara verdik\" yazısı", s.brbText, { set(s.copy(brbText = it)) }, Modifier.padding(top = Lg.space3))
-            LgTextField("\"Kapanış\" yazısı", s.endText, { set(s.copy(endText = it)) }, Modifier.padding(top = Lg.space3))
-            LgTextField("Sohbet katmanı adresi", s.chatUrl, { set(s.copy(chatUrl = it.trim())) }, Modifier.padding(top = Lg.space3),
-                placeholder = "Boşsa kapalı", keyboardType = KeyboardType.Uri)
-            LgTextField("Yayın uyarıları adresi", s.alertUrl, { set(s.copy(alertUrl = it.trim())) }, Modifier.padding(top = Lg.space3),
-                placeholder = "Boşsa kapalı", keyboardType = KeyboardType.Uri)
-            Text("Katmanlar yayında oyunun üstünde görünür: sohbet sol altta, uyarılar üst ortada",
-                style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
-        }
-        Section("Uygulama") {
-            UpdateSection()
-            // Çökme olduysa dökümü buradan kopyalanır
-            var crash by remember { mutableStateOf(CrashLog.read(ctx)) }
-            crash?.let { text ->
-                Text("Son çökmenin kaydı var", style = LgType.bodySm, color = c.dangerText, modifier = Modifier.padding(top = Lg.space4))
-                Row(Modifier.padding(top = Lg.space2), horizontalArrangement = Arrangement.spacedBy(Lg.space2)) {
-                    LgButton("Hatayı kopyala", {
-                        val ok = runCatching { ctx.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Akış hata", text)) }.isSuccess
-                        Toast.makeText(ctx, if (ok) "Kopyalandı" else "Kopyalanamadı", Toast.LENGTH_SHORT).show()
-                    })
-                    LgButton("Sil", { CrashLog.clear(ctx); crash = null }, kind = BtnKind.GHOST)
+    AnimatedContent(group, transitionSpec = { softSwap() }, label = "ayar grubu") { g ->
+        if (g == null) Page(subtitle = busyNote) {
+            GlassPanel(Modifier.padding(top = Lg.space5)) {
+                SettingsGroup.entries.forEachIndexed { i, item ->
+                    if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.divider))
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(Lg.radiusSm)).clickable { group = item }.padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(c.brand.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                            Icon(item.icon, contentDescription = null, tint = c.brandText, modifier = Modifier.size(20.dp))
+                        }
+                        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                            Text(item.title, style = LgType.label.copy(fontSize = 16.sp, lineHeight = 21.sp), color = c.ink)
+                            Text(summary(item, s, crash != null), style = LgType.bodySm, color = c.inkFaint, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                        }
+                        Icon(LgIcons.ChevronRight, contentDescription = null, tint = c.inkFaint, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        } else Page {
+            // Grup sayfası: üstteki başlık sekmeleri gizlidir, yerine geri düğmesi ve grup adı gelir
+            Box(
+                Modifier.padding(top = 28.dp).size(48.dp).glass(c, CircleShape).clickable { group = null },
+                contentAlignment = Alignment.Center,
+            ) { Icon(LgIcons.Back, contentDescription = "Ayarlar'a dön", tint = c.ink, modifier = Modifier.size(22.dp)) }
+            Text(g.title, style = LgType.title, color = c.ink, modifier = Modifier.padding(start = Lg.space3, top = Lg.space5))
+            if (busyNote != null) Text(busyNote, style = LgType.section, color = c.inkMuted, modifier = Modifier.padding(start = Lg.space3, top = 8.dp))
+            when (g) {
+                SettingsGroup.LINK -> {
+                    Section("Sunucu") {
+                        LgTextField("Sunucu adresi", s.serverUrl, { set(s.copy(serverUrl = it.trim())) },
+                            placeholder = Settings.DEFAULT_SERVER, keyboardType = KeyboardType.Uri)
+                        LgTextField("Yayın anahtarı", s.streamKey, { set(s.copy(streamKey = it.trim())) }, Modifier.padding(top = Lg.space3),
+                            placeholder = "Eggarcade'deki yayın anahtarı", password = true)
+                    }
+                    Section("Bağlantı kopması") {
+                        ToggleRow("Bağlantı koparsa yeniden bağlan", s.reconnect) { set(s.copy(reconnect = it)) }
+                    }
+                }
+                SettingsGroup.VIDEO -> {
+                    Section("Temel") {
+                        FieldLabel("Kalite")
+                        ChipRow(Quality.entries, s.quality, { it.label }) { set(s.copy(quality = it)) }
+                        FieldLabel("Kare hızı")
+                        ChipRow(Settings.FPS, s.fps, { "$it fps" }) { set(s.copy(fps = it)) }
+                        FieldLabel("Yön")
+                        ChipRow(listOf(true, false), s.portrait, { if (it) "Dikey" else "Yatay" }) { set(s.copy(portrait = it)) }
+                    }
+                    Section("Gelişmiş") {
+                        val auto = Settings.recommendedKbps(s.quality, s.fps)
+                        LgTextField("Bit hızı (kbps)", if (s.videoKbpsCustom > 0) s.videoKbpsCustom.toString() else "",
+                            { t -> set(s.copy(videoKbpsCustom = t.filter(Char::isDigit).take(5).toIntOrNull() ?: 0)) },
+                            placeholder = "Otomatik: $auto", keyboardType = KeyboardType.Number)
+                        Text("Boş bırakırsan otomatik. Geçerli aralık ${Settings.MIN_KBPS}–${Settings.MAX_KBPS}; şu an ${s.videoKbps} kbps",
+                            style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
+                        ToggleRow("Sabit bit hızı (CBR)", s.cbr, desc = "Ağ zayıflasa da bit hızı düşürülmez") { set(s.copy(cbr = it)) }
+                        FieldLabel("Anahtar kare aralığı")
+                        ChipRow(Settings.KEYFRAME_SEC, s.keyframeSec, { if (it == 0) "Otomatik" else "$it sn" }) { set(s.copy(keyframeSec = it)) }
+                    }
+                }
+                SettingsGroup.AUDIO -> {
+                    Section("Kaynaklar") {
+                        ToggleRow("Oyun sesi", s.gameAudio) { set(s.copy(gameAudio = it)) }
+                        ToggleRow("Mikrofon", s.mic) { set(s.copy(mic = it)) }
+                    }
+                    Section("Gelişmiş") {
+                        FieldLabel("Ses kanalı")
+                        ChipRow(listOf(false, true), s.stereo, { if (it) "Stereo" else "Mono" }) { set(s.copy(stereo = it)) }
+                        FieldLabel("Ses bit hızı (kbps)")
+                        ChipRow(Settings.AUDIO_KBPS, s.audioKbps, { if (it == 0) "Otomatik" else "$it" }) { set(s.copy(audioKbps = it)) }
+                        FieldLabel("Mikrofon modu")
+                        ChipRow(listOf(false, true), s.micRaw, { if (it) "Ham" else "Standart" }) { set(s.copy(micRaw = it)) }
+                        Text(if (s.micRaw) "Ham: yankı ve gürültü süzgeci yok, ses olduğu gibi gider" else "Standart: telefonun yankı ve gürültü süzgeci açık",
+                            style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
+                    }
+                }
+                SettingsGroup.SCENES -> Section("Sahne yazıları") {
+                    LgTextField("\"Ara verdik\" yazısı", s.brbText, { set(s.copy(brbText = it)) })
+                    LgTextField("\"Kapanış\" yazısı", s.endText, { set(s.copy(endText = it)) }, Modifier.padding(top = Lg.space3))
+                }
+                SettingsGroup.LAYERS -> {
+                    Section("Balon") {
+                        ToggleRow("Hızlı kontrol balonu", s.bubble, desc = "Oyunun üstünde: sustur, sahne değiştir, durdur") { set(s.copy(bubble = it)) }
+                    }
+                    Section("Yayın katmanları") {
+                        LgTextField("Sohbet katmanı adresi", s.chatUrl, { set(s.copy(chatUrl = it.trim())) },
+                            placeholder = "Boşsa kapalı", keyboardType = KeyboardType.Uri)
+                        LgTextField("Yayın uyarıları adresi", s.alertUrl, { set(s.copy(alertUrl = it.trim())) }, Modifier.padding(top = Lg.space3),
+                            placeholder = "Boşsa kapalı", keyboardType = KeyboardType.Uri)
+                        Text("Katmanlar yayında oyunun üstünde görünür: sohbet sol altta, uyarılar üst ortada",
+                            style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
+                    }
+                }
+                SettingsGroup.APP -> {
+                    Section("Güncelleme") { UpdateSection() }
+                    // Çökme olduysa dökümü buradan kopyalanır
+                    crash?.let { text ->
+                        Section("Hata kaydı") {
+                            Text("Son çökmenin kaydı var", style = LgType.bodySm, color = c.dangerText)
+                            Row(Modifier.padding(top = Lg.space2), horizontalArrangement = Arrangement.spacedBy(Lg.space2)) {
+                                LgButton("Hatayı kopyala", {
+                                    val ok = runCatching { ctx.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Akış hata", text)) }.isSuccess
+                                    Toast.makeText(ctx, if (ok) "Kopyalandı" else "Kopyalanamadı", Toast.LENGTH_SHORT).show()
+                                })
+                                LgButton("Sil", { CrashLog.clear(ctx); crash = null }, kind = BtnKind.GHOST)
+                            }
+                        }
+                    }
+                    Text("Akış ${BuildConfig.VERSION_NAME}", style = LgType.numSm, color = c.inkFaint, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = Lg.space5))
                 }
             }
         }
-        Text("Akış ${BuildConfig.VERSION_NAME}", style = LgType.numSm, color = c.inkFaint, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = Lg.space5))
     }
 }
 
