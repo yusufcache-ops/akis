@@ -71,6 +71,18 @@ class AkisTest {
         assertEquals(6, com.lexi.akis.stream.levelBars(2068))
     }
 
+    @Test fun sahneRenkDonusumu() {
+        // 4x2: beyaz, siyah, kırmızı, mavi sütunları (BT.601 sınırlı aralık)
+        val row = intArrayOf(0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFFFF0000.toInt(), 0xFF0000FF.toInt())
+        val y = ByteArray(8); val u = ByteArray(2); val v = ByteArray(2)
+        com.lexi.akis.stream.argbToI420(row + row, 4, 2, y, u, v)
+        assertEquals(listOf(235, 16, 82, 41), y.take(4).map { it.toInt() and 255 })
+        assertEquals(y.take(4), y.drop(4))
+        // Renk düzlemi 2x2 ortalama: (beyaz+siyah) gri, (kırmızı+mavi) mor
+        assertEquals(128, u[0].toInt() and 255); assertEquals(128, v[0].toInt() and 255)
+        assertEquals(165, u[1].toInt() and 255); assertEquals(175, v[1].toInt() and 255)
+    }
+
     @Test fun sesTamponu() {
         val j = com.lexi.akis.stream.JitterBuffer(cushion = 4, max = 8)
         val out = ShortArray(2)

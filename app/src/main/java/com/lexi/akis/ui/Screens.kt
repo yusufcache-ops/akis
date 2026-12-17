@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import com.lexi.akis.stream.AudioBus
 import com.lexi.akis.stream.Live
+import com.lexi.akis.stream.Scene
 import com.lexi.akis.stream.levelBars
 import com.lexi.akis.stream.Phase
 import com.lexi.akis.stream.StreamService
@@ -35,7 +36,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -223,6 +231,24 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
             Stat("Bağlantı", link, "hedef $target", Modifier.weight(1f))
         }
 
+        Text("Sahneler", style = LgType.section, color = c.inkMuted, modifier = Modifier.padding(start = Lg.space3, top = Lg.space6, bottom = Lg.space2))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SceneCard("Ekran", Live.scene == Scene.SCREEN, { Live.scene = Scene.SCREEN }, Modifier.weight(1f)) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2B4A8F), Color(0xFF5C8CE8)))).drawBehind {
+                    drawOval(Color(0xFF2C9C76), Offset(-20.dp.toPx(), size.height - 26.dp.toPx()), Size(size.width + 30.dp.toPx(), 52.dp.toPx()))
+                    drawRoundRect(Color(0xFFFFD25E), Offset(30.dp.toPx(), size.height - 34.dp.toPx()), Size(14.dp.toPx(), 14.dp.toPx()), CornerRadius(4.dp.toPx()))
+                    drawCircle(Color(0xFFFFF4C9), 9.dp.toPx(), Offset(size.width - 25.dp.toPx(), 23.dp.toPx()))
+                })
+            }
+            SceneCard("Ara verdik", Live.scene == Scene.BRB, { Live.scene = Scene.BRB }, Modifier.weight(1f)) {
+                SceneThumb(LgIcons.Cup, s.brbText, listOf(Color(0xFFEAF1FF), Color(0xFFE3F7F8)), c.brand, c.ink,
+                    Modifier.border(1.dp, c.ink.copy(alpha = 0.06f), RoundedCornerShape(15.dp)))
+            }
+            SceneCard("Kapanış", Live.scene == Scene.END, { Live.scene = Scene.END }, Modifier.weight(1f)) {
+                SceneThumb(LgIcons.Flag, s.endText, listOf(Color(0xFF0E1A33), Color(0xFF1E3566)), Color(0xFF9CC0FF), Color(0xFFE6EDFF))
+            }
+        }
+
         // Ses: canlıyken seviye çubukları saniyede ~12 kez yenilenir
         var levels by remember { mutableStateOf(0 to 0) }
         val live = phase is Phase.Live
@@ -237,6 +263,39 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
             AudioRow("Mikrofon", s.mic, s.micVolume, levels.second.takeIf { live }, LgIcons.Mic, LgIcons.MicOff, first = false,
                 onToggle = { setAudio(s.copy(mic = !s.mic)) }, onVolume = { setAudio(s.copy(micVolume = it)) })
         }
+    }
+}
+
+/** Sahne kartı: küçük önizleme, ad ve seçiliyse onay işareti. */
+@Composable
+private fun SceneCard(name: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier, thumb: @Composable () -> Unit) {
+    val c = Lg.c
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier.glass(c, shape).border(2.dp, if (selected) c.brand else Color.White.copy(alpha = 0.75f), shape)
+            .clickable(onClick = onClick).semantics { this.selected = selected; role = Role.Tab }
+            .padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 12.dp),
+    ) {
+        Column {
+            Box(Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(15.dp))) { thumb() }
+            Text(name, style = LgType.section, color = c.ink, maxLines = 1, modifier = Modifier.padding(start = 4.dp, top = 10.dp))
+        }
+        if (selected) Box(Modifier.align(Alignment.BottomEnd).padding(end = 4.dp).size(20.dp).clip(CircleShape).background(c.brand), contentAlignment = Alignment.Center) {
+            Icon(LgIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+        }
+    }
+}
+
+/** Hazır sahnenin önizlemesi: zemin, simge ve yayında görünecek yazı. */
+@Composable
+private fun SceneThumb(icon: ImageVector, text: String, colors: List<Color>, iconColor: Color, textColor: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxSize().background(Brush.linearGradient(colors)).padding(horizontal = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
+        Text(text, style = LgType.section.copy(fontSize = 9.sp, lineHeight = 11.sp), color = textColor, textAlign = TextAlign.Center,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

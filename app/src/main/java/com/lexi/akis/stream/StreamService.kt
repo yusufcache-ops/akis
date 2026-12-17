@@ -104,6 +104,7 @@ class StreamService : Service() {
         val e = engine; engine = null
         Live.phase = end
         Live.kbps = 0
+        Live.scene = Scene.SCREEN
         if (e != null) Thread { e.stop() }.start()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

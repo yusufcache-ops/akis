@@ -1,3 +1,3 @@
-- Oyun sesi artık yayına gidiyor, mikrofonla birlikte
-- Stüdyo'da yeni Ses bölümü: oyun sesi ve mikrofon için seviye kaydırıcısı, susturma düğmesi ve canlı seviye çubuğu
-- Susturma ve seviye değişiklikleri yayın sırasında anında geçerli olur
+- Sahneler geldi: Stüdyo'dan "Ara verdik" ya da "Kapanış" seçince ekran yerine yazılı hazır görüntü yayınlanır
+- "Ekran"a dönünce yayın kaldığı yerden ekranı göstermeye devam eder
+- Sahnelerdeki yazılar Ayarlar'daki "Ara verdik" ve "Kapanış" yazılarından gelir

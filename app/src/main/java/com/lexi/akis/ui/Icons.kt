@@ -112,6 +112,8 @@ object LgIcons {
     val VolumeOff = lineIcon("hoparlor-kapali", "M4 9h4l5-4v14l-5-4H4z", "M16.5 9.5l5 5M21.5 9.5l-5 5")
     val Mic = lineIcon("mikrofon", "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z", "M5 11a7 7 0 0 0 14 0", "M12 18v3")
     val MicOff = lineIcon("mikrofon-kapali", "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z", "M5 11a7 7 0 0 0 14 0", "M12 18v3", "M3 3l18 18")
+    val Cup = lineIcon("fincan", "M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z", "M17 11h1.5a2.5 2.5 0 0 1 0 5H17", "M8 3v2", "M12 3v2")
+    val Flag = lineIcon("bayrak", "M5 21V4", "M5 4h11l-2 4 2 4H5")
     val Timer = lineIcon("sayac", "M12 5a8 8 0 1 0 0.01 0z", "M12 9v4l2.5 2", "M9 2h6")
     val Moon = lineIcon("ay", "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z")
     val Sun = lineIcon("gunes", "M12 8a4 4 0 1 0 0.01 0z", "M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4")

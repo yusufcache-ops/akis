@@ -11,6 +11,7 @@ import android.util.Log
 import com.lexi.akis.data.Settings
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
+import org.webrtc.CapturerObserver
 import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.EglBase
@@ -26,12 +27,15 @@ import org.webrtc.ScreenCapturerAndroid
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoFrame
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.ShortBuffer
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Ekranı yakalar ve WebRTC (WHIP) ile sunucuya gönderir. Tek yayın için bir kez kullanılır. */
@@ -73,6 +77,15 @@ internal class Engine(
     private var micPcm = ShortArray(0)
     private var gamePcm = ShortArray(0)
     private val peaks = IntArray(2)
+    // Sahneler: ekran kareleri kapıdan geçer; hazır sahnede yerine sabit görüntü gider
+    private val sink: CapturerObserver
+    private val frameLock = Any()
+    @Volatile private var frameW = size.first
+    @Volatile private var frameH = size.second
+    private val stillTimer = Executors.newSingleThreadScheduledExecutor()
+    // Yalnızca stillTimer kullanır
+    private var still: VideoFrame.Buffer? = null
+    private var stillKey: Any? = null
 
     init {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx.applicationContext).createInitializationOptions())
@@ -86,7 +99,15 @@ internal class Engine(
             override fun onStop() { if (!stopped) events.projectionStopped() }
         })
         videoSource = factory.createVideoSource(true) // ekran paylaşımı
-        capturer.initialize(helper, ctx, videoSource.capturerObserver)
+        sink = videoSource.capturerObserver
+        capturer.initialize(helper, ctx, object : CapturerObserver {
+            override fun onCapturerStarted(ok: Boolean) = sink.onCapturerStarted(ok)
+            override fun onCapturerStopped() = sink.onCapturerStopped()
+            override fun onFrameCaptured(frame: VideoFrame) {
+                frameW = frame.buffer.width; frameH = frame.buffer.height
+                synchronized(frameLock) { if (Live.scene == Scene.SCREEN && !stopped) sink.onFrameCaptured(frame) }
+            }
+        })
         videoTrack = factory.createVideoTrack("ekran", videoSource)
         AudioBus.apply(s)
         // Oyun sesi varken yazılımsal gürültü/yankı/seviye işleme kapalı: müziği bozmasın
@@ -101,7 +122,27 @@ internal class Engine(
     fun start() {
         capturer.startCapture(size.first, size.second, s.fps)
         startGameAudio()
+        stillTimer.scheduleWithFixedDelay({ runCatching { pushStill() }.onFailure { Log.w(TAG, "Sahne gönderilemedi", it) } }, 0, STILL_MS, TimeUnit.MILLISECONDS)
         connect()
+    }
+
+    /** Hazır sahne seçiliyse sabit görüntüyü (ekranla aynı boyutta) bir kare olarak gönderir. */
+    private fun pushStill() {
+        val scene = Live.scene
+        if (scene == Scene.SCREEN) return
+        val key = Triple(scene, frameW, frameH)
+        if (key != stillKey) {
+            still?.release()
+            val bmp = sceneBitmap(scene, if (scene == Scene.END) s.endText else s.brbText, key.second, key.third)
+            still = bmp.toI420(); bmp.recycle(); stillKey = key
+        }
+        val buffer = still ?: return
+        synchronized(frameLock) {
+            if (stopped) return
+            buffer.retain()
+            val frame = VideoFrame(buffer, 0, System.nanoTime())
+            sink.onFrameCaptured(frame); frame.release()
+        }
     }
 
     /** Oyun sesini yakalamaya başlar (mikrofon izni şart). Başaramazsa yayın mikrofonla sürer. */
@@ -227,7 +268,10 @@ internal class Engine(
 
     fun stop() {
         if (stopped) return
-        stopped = true
+        synchronized(frameLock) { stopped = true }
+        stillTimer.shutdown()
+        runCatching { stillTimer.awaitTermination(1, TimeUnit.SECONDS) }
+        still?.release(); still = null
         val res = resource; val key = s.streamKey.trim()
         if (res != null) Thread { Whip.delete(res, key) }.start()
         runCatching { game?.stop() }; game = null
@@ -246,5 +290,9 @@ internal class Engine(
         override fun onSetFailure(e: String?) {}
     }
 
-    private companion object { const val TAG = "Akis" }
+    private companion object {
+        const val TAG = "Akis"
+        /** Sabit sahne saniyede 5 kare gider. */
+        const val STILL_MS = 200L
+    }
 }
