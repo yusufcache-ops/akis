@@ -415,11 +415,21 @@ fun SettingsScreen() {
             ChipRow(Settings.FPS, s.fps, { "$it fps" }) { set(s.copy(fps = it)) }
             FieldLabel("Yön")
             ChipRow(listOf(true, false), s.portrait, { if (it) "Dikey" else "Yatay" }) { set(s.copy(portrait = it)) }
-            Text("Bit hızı: ${s.videoKbps} kbps", style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space3))
+            val auto = Settings.recommendedKbps(s.quality, s.fps)
+            LgTextField("Bit hızı (kbps)", if (s.videoKbpsCustom > 0) s.videoKbpsCustom.toString() else "",
+                { t -> set(s.copy(videoKbpsCustom = t.filter(Char::isDigit).take(5).toIntOrNull() ?: 0)) },
+                Modifier.padding(top = Lg.space3), placeholder = "Otomatik: $auto", keyboardType = KeyboardType.Number)
+            Text("Boş bırakırsan otomatik. Geçerli aralık ${Settings.MIN_KBPS}–${Settings.MAX_KBPS}; şu an ${s.videoKbps} kbps",
+                style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
+            ToggleRow("Sabit bit hızı (CBR)", s.cbr, desc = "Ağ zayıflasa da bit hızı düşürülmez") { set(s.copy(cbr = it)) }
+            FieldLabel("Anahtar kare aralığı")
+            ChipRow(Settings.KEYFRAME_SEC, s.keyframeSec, { if (it == 0) "Otomatik" else "$it sn" }) { set(s.copy(keyframeSec = it)) }
         }
         Section("Ses") {
             ToggleRow("Oyun sesi", s.gameAudio) { set(s.copy(gameAudio = it)) }
             ToggleRow("Mikrofon", s.mic) { set(s.copy(mic = it)) }
+            FieldLabel("Ses bit hızı (kbps)")
+            ChipRow(Settings.AUDIO_KBPS, s.audioKbps, { if (it == 0) "Otomatik" else "$it" }) { set(s.copy(audioKbps = it)) }
         }
         Section("Yayın sırasında") {
             ToggleRow("Hızlı kontrol balonu", s.bubble, desc = "Oyunun üstünde: sustur, sahne değiştir, durdur") { set(s.copy(bubble = it)) }

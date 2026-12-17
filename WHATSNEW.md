@@ -1,2 +1,3 @@
-- Balon açıkken yayın başlatınca uygulamanın kapanması düzeltildi
-- Hata kaydını kopyalarken uygulamanın kapanması düzeltildi
+- Yeni yayın ayarları (Ayarlar > Görüntü): elle bit hızı, sabit bit hızı (CBR), anahtar kare aralığı
+- Yeni ses ayarı (Ayarlar > Ses): ses bit hızı
+- Hepsi varsayılan olarak "Otomatik": dokunmazsan yayın eskisi gibi çalışır

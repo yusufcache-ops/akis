@@ -20,12 +20,20 @@ data class Settings(
     val reconnect: Boolean = true,
     val brbText: String = "Birazdan döneceğim",
     val endText: String = "Yayın bitti, izlediğin için teşekkürler",
+    /** Elle girilen görüntü bit hızı (kbps); 0 ise kaliteye göre otomatik. */
+    val videoKbpsCustom: Int = 0,
+    /** Sabit bit hızı: en düşük bit hızı da hedefe çekilir. */
+    val cbr: Boolean = false,
+    /** Anahtar kare aralığı (sn); 0 ise kodlayıcının kendi ayarı. */
+    val keyframeSec: Int = 0,
+    /** Ses bit hızı (kbps); 0 ise otomatik. */
+    val audioKbps: Int = 0,
 ) {
     /** Yayına başlamak için sunucu ve anahtar dolu olmalı. */
     val ready: Boolean get() = serverUrl.isNotBlank() && streamKey.isNotBlank()
 
     /** Kaliteye ve kare hızına göre önerilen görüntü bit hızı (kbps). */
-    val videoKbps: Int get() = recommendedKbps(quality, fps)
+    val videoKbps: Int get() = if (videoKbpsCustom > 0) videoKbpsCustom.coerceIn(MIN_KBPS, MAX_KBPS) else recommendedKbps(quality, fps)
 
     fun save(ctx: Context) {
         prefs(ctx).edit()
@@ -35,12 +43,18 @@ data class Settings(
             .putInt("oyun_seviye", gameVolume).putInt("mikrofon_seviye", micVolume)
             .putBoolean("balon", bubble).putBoolean("yeniden_baglan", reconnect)
             .putString("ara_yazi", brbText).putString("kapanis_yazi", endText)
+            .putInt("bit_hizi", videoKbpsCustom).putBoolean("cbr", cbr)
+            .putInt("anahtar_kare", keyframeSec).putInt("ses_bit_hizi", audioKbps)
             .apply()
     }
 
     companion object {
         const val DEFAULT_SERVER = "https://yayin.eggarcade.org/w"
         val FPS = listOf(30, 60)
+        const val MIN_KBPS = 300
+        const val MAX_KBPS = 20000
+        val KEYFRAME_SEC = listOf(0, 1, 2, 4)
+        val AUDIO_KBPS = listOf(0, 64, 96, 128)
 
         fun recommendedKbps(q: Quality, fps: Int): Int {
             val base = when (q) { Quality.P480 -> 1500; Quality.P720 -> 2500; Quality.P1080 -> 4500 }
@@ -63,6 +77,10 @@ data class Settings(
                 reconnect = p.getBoolean("yeniden_baglan", d.reconnect),
                 brbText = p.getString("ara_yazi", d.brbText) ?: d.brbText,
                 endText = p.getString("kapanis_yazi", d.endText) ?: d.endText,
+                videoKbpsCustom = p.getInt("bit_hizi", 0).coerceIn(0, MAX_KBPS),
+                cbr = p.getBoolean("cbr", d.cbr),
+                keyframeSec = p.getInt("anahtar_kare", 0).takeIf { it in KEYFRAME_SEC } ?: 0,
+                audioKbps = p.getInt("ses_bit_hizi", 0).takeIf { it in AUDIO_KBPS } ?: 0,
             )
         }
 

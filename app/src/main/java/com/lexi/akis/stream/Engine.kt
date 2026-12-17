@@ -91,7 +91,9 @@ internal class Engine(
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx.applicationContext).createInitializationOptions())
         factory = PeerConnectionFactory.builder()
             .setAudioDeviceModule(adm)
-            .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext, true, true))
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext, true, true).let {
+                if (s.keyframeSec > 0) KeyframeEncoderFactory(it, s.keyframeSec * 1000L) else it
+            })
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext))
             .createPeerConnectionFactory()
         helper = SurfaceTextureHelper.create("akis-yakala", egl.eglBaseContext)
@@ -209,7 +211,7 @@ internal class Engine(
 
         val sendOnly = RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_ONLY)
         val video = conn.addTransceiver(videoTrack, sendOnly)
-        conn.addTransceiver(audioTrack, sendOnly)
+        val audio = conn.addTransceiver(audioTrack, sendOnly)
         // H264'ü öne al (telefonun donanım kodlayıcısı; sunucularla en uyumlu)
         runCatching {
             val codecs = factory.getRtpSenderCapabilities(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO).codecs
@@ -217,8 +219,17 @@ internal class Engine(
         }
         runCatching {
             val p = video.sender.parameters
-            p.encodings.firstOrNull()?.apply { maxBitrateBps = s.videoKbps * 1000; maxFramerate = s.fps }
+            p.encodings.firstOrNull()?.apply {
+                maxBitrateBps = s.videoKbps * 1000; maxFramerate = s.fps
+                // Sabit bit hızı: alt sınır da hedefe çekilir, ağ kötüleşse de düşürülmez
+                if (s.cbr) minBitrateBps = s.videoKbps * 1000
+            }
             video.sender.parameters = p
+        }
+        if (s.audioKbps > 0) runCatching {
+            val p = audio.sender.parameters
+            p.encodings.firstOrNull()?.maxBitrateBps = s.audioKbps * 1000
+            audio.sender.parameters = p
         }
 
         conn.createOffer(object : Sdp() {

@@ -83,6 +83,18 @@ class AkisTest {
         assertEquals(165, u[1].toInt() and 255); assertEquals(175, v[1].toInt() and 255)
     }
 
+    @Test fun yayinAyarlari() {
+        // Elle bit hızı otomatiğin yerine geçer ve sınırlanır
+        assertEquals(2500, Settings().videoKbps)
+        assertEquals(6000, Settings(videoKbpsCustom = 6000).videoKbps)
+        assertEquals(Settings.MIN_KBPS, Settings(videoKbpsCustom = 5).videoKbps)
+        assertEquals(Settings.MAX_KBPS, Settings(videoKbpsCustom = 99999).videoKbps)
+        // Anahtar kare saati: ilk kare, aralık dolunca ve kodlayıcı zorlayınca
+        val k = com.lexi.akis.stream.KeyframeClock(2000)
+        assertTrue(k.due(10_000)); assertFalse(k.due(11_000)); assertFalse(k.due(11_999)); assertTrue(k.due(12_000))
+        assertTrue(k.due(12_500, forced = true)); assertFalse(k.due(14_000)); assertTrue(k.due(14_500))
+    }
+
     @Test fun sesTamponu() {
         val j = com.lexi.akis.stream.JitterBuffer(cushion = 4, max = 8)
         val out = ShortArray(2)
