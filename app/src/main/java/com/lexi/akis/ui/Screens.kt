@@ -556,7 +556,7 @@ fun SettingsScreen(onDetail: (Boolean) -> Unit = {}) {
                             FieldLabel("Görünüm")
                             ChipRow(Control.entries, s.control, { controlName(it) }) { set(s.copy(control = it)) }
                             Text(when (s.control) {
-                                Control.SHAKE -> "Ekranda hiçbir şey durmaz. Oyundayken telefonu salla, panel altta açılır; 4 saniye dokunmazsan kapanır"
+                                Control.SHAKE -> "Ekranda hiçbir şey durmaz. Oyundayken telefonu salla, panel altta açılır; ekranın başka bir yerine dokununca kapanır"
                                 Control.RING -> "Halkaya dokununca panel açılır. Kırmızı: canlı, sarı: mikrofon kapalı, mavi: bağlanıyor"
                                 Control.BUBBLE -> "Balon sürüklenebilir, dokununca menü açılır"
                             },

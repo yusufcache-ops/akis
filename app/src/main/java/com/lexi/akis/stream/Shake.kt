@@ -1,23 +1,25 @@
 package com.lexi.akis.stream
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.SystemClock
 import android.text.format.DateUtils
 import android.util.DisplayMetrics
 import android.view.Display
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -89,8 +91,8 @@ internal class ShakeSensor(ctx: Context, level: Int, private val onShake: () -> 
 }
 
 /**
- * Salla kontrolü: ekranda hiçbir şey durmaz; telefon sallanınca altta panel açılır, dokunulmazsa kapanır.
- * Oyun oynarken ekrana dokunmak paneli kapatmaz. Akış ekrandayken çalışmaz.
+ * Salla kontrolü: ekranda hiçbir şey durmaz; telefon sallanınca altta panel açılır.
+ * Kendiliğinden kapanmaz: panelin dışına dokununca ya da yeniden sallayınca kapanır. Akış ekrandayken çalışmaz.
  * "Diğer uygulamaların üzerinde göster" izni ister; ana iş parçacığında kullanılır.
  */
 internal class Shake(private val ctx: Context, private val onStop: () -> Unit) : QuickControl, LifecycleOwner, SavedStateRegistryOwner {
@@ -103,8 +105,8 @@ internal class Shake(private val ctx: Context, private val onStop: () -> Unit) :
     private val density = ctx.resources.displayMetrics.density
     private var root: FrameLayout? = null
     private var open by mutableStateOf(false)
-    /** Panel her açıldığında ve düğmeye basıldığında artar: kapanma süresi baştan başlar. */
-    private var touch by mutableIntStateOf(0)
+    /** Panelin açıldığı an: sallarken ekrana değen parmak paneli hemen kapatmasın. */
+    private var openedAt = 0L
     private val sensor = ShakeSensor(ctx, Settings.load(ctx).shakeLevel) { set(!open) }
     private val onAppVisible: (Boolean) -> Unit = { visible ->
         if (visible) { sensor.stop(); set(false) } else { sensor.level(Settings.load(ctx).shakeLevel); sensor.start() }
@@ -112,7 +114,7 @@ internal class Shake(private val ctx: Context, private val onStop: () -> Unit) :
     private val lp = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
         PixelFormat.TRANSLUCENT,
     ).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = (20 * density).toInt() }
 
@@ -120,7 +122,7 @@ internal class Shake(private val ctx: Context, private val onStop: () -> Unit) :
         if (root != null) return
         saved.performRestore(null)
         registry.currentState = Lifecycle.State.RESUMED
-        val view = FrameLayout(ctx).apply {
+        val view = Root(ctx).apply {
             setViewTreeLifecycleOwner(this@Shake)
             setViewTreeSavedStateRegistryOwner(this@Shake)
             addView(ComposeView(ctx).apply { setContent { AppTheme { this@Shake.ShakeContent() } } })
@@ -147,7 +149,7 @@ internal class Shake(private val ctx: Context, private val onStop: () -> Unit) :
         if (open == value) return
         open = value
         if (value) {
-            touch++
+            openedAt = SystemClock.elapsedRealtime()
             lp.width = panelWidth() // ekran dönmüş olabilir
             runCatching { wm.updateViewLayout(view, lp) }
         }
@@ -169,15 +171,24 @@ internal class Shake(private val ctx: Context, private val onStop: () -> Unit) :
         val phase = Live.phase
         var now by remember { mutableStateOf(System.currentTimeMillis()) }
         LaunchedEffect(phase) { while (phase is Phase.Live) { now = System.currentTimeMillis(); delay(1000) } }
-        LaunchedEffect(touch) { delay(OPEN_MS); set(false) }
         val time = (phase as? Phase.Live)?.let { DateUtils.formatElapsedTime(((now - it.since) / 1000).coerceAtLeast(0)) }
         ShakePanel(
-            time = time, kbps = Live.kbps, micOn = micOn, scene = Live.scene, touch = touch, openMs = OPEN_MS.toInt(),
-            onMic = { touch++; val n = Settings.load(ctx).let { it.copy(mic = !it.mic) }; n.save(ctx); AudioBus.apply(n); micOn = n.mic },
-            onScene = { touch++; Live.scene = it },
+            time = time, kbps = Live.kbps, micOn = micOn, scene = Live.scene,
+            onMic = { val n = Settings.load(ctx).let { it.copy(mic = !it.mic) }; n.save(ctx); AudioBus.apply(n); micOn = n.mic },
+            onScene = { Live.scene = it },
             onStop = { set(false); onStop() },
         )
     }
 
-    private companion object { const val OPEN_MS = 4000L }
+    /** Panelin dışına, ekranın herhangi bir yerine dokunulunca kapatır; dokunuş oyuna da gider. */
+    @SuppressLint("ViewConstructor")
+    private inner class Root(ctx: Context) : FrameLayout(ctx) {
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            if (e.actionMasked != MotionEvent.ACTION_OUTSIDE) return super.dispatchTouchEvent(e)
+            if (SystemClock.elapsedRealtime() - openedAt > GRACE_MS) set(false)
+            return true
+        }
+    }
+
+    private companion object { const val GRACE_MS = 500L }
 }

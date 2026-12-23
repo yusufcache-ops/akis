@@ -1,7 +1,6 @@
 package com.lexi.akis.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,9 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -38,17 +34,15 @@ import com.lexi.akis.data.Settings
 import com.lexi.akis.stream.Scene
 import com.lexi.akis.stream.ShakeSensor
 
-/** Sallayınca altta açılan panel. Alttaki çizgi kapanmaya kalan süreyi gösterir; [touch] değişince baştan başlar. */
+/** Sallayınca altta açılan panel. */
 @Composable
 fun ShakePanel(
-    time: String?, kbps: Int, micOn: Boolean, scene: Scene, touch: Int, openMs: Int,
+    time: String?, kbps: Int, micOn: Boolean, scene: Scene,
     onMic: () -> Unit, onScene: (Scene) -> Unit, onStop: () -> Unit,
 ) {
     val c = Lg.c
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(Lg.durBase)) }
-    val left = remember { Animatable(1f) }
-    LaunchedEffect(touch) { left.snapTo(1f); left.animateTo(0f, tween(openMs, easing = LinearEasing)) }
     val shape = RoundedCornerShape(30.dp)
     Column(
         Modifier.fillMaxWidth().graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 24.dp.toPx() }
@@ -71,8 +65,6 @@ fun ShakePanel(
             }
             RingAction(LgIcons.Stop, "Durdur", c.danger, cell, textColor = c.ink, onClick = onStop)
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(3.dp).clip(CircleShape).background(c.ink.copy(alpha = 0.10f))
-            .drawBehind { drawRoundRect(c.brand, size = Size(size.width * left.value, size.height), cornerRadius = CornerRadius(size.height / 2)) })
     }
 }
 

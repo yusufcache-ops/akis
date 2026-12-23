@@ -1,3 +1,1 @@
-- Salla, açılsın: yayındayken oyunun üstünde artık hiçbir şey durmuyor; telefonu sallayınca kontrol paneli altta açılıyor, dokunmazsan 4 saniyede kapanıyor
-- Sallama gücünü Ayarlar > Katmanlar'dan seçip orada deneyebilirsin
-- İstersen kamera halkası (yeri düzeltildi, ince ayarı var) ya da eski balon da seçilebilir
+- Salla paneli artık kendiliğinden kapanmıyor: ekranın herhangi bir yerine dokununca ya da yeniden sallayınca kapanır
