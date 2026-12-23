@@ -64,7 +64,7 @@ fun CameraRing(live: Boolean, micOn: Boolean, holeRadius: Dp, onClick: () -> Uni
         Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .semantics { contentDescription = "Hızlı kontrol, $state" }
             .drawBehind {
-                val w = 3.dp.toPx(); val r = holeRadius.toPx() + 2.dp.toPx() + w / 2; val glow = r + 7.dp.toPx()
+                val w = 3.dp.toPx(); val r = holeRadius.toPx() + 0.5.dp.toPx() + w / 2; val glow = r + 7.dp.toPx()
                 drawCircle(Brush.radialGradient((r - w) / glow to Color.Transparent, r / glow to color.copy(alpha = 0.55f * alpha), 1f to Color.Transparent, center = center, radius = glow), glow)
                 drawCircle(color.copy(alpha = alpha), r, style = Stroke(w))
             },

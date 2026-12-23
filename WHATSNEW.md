@@ -1,3 +1,2 @@
-- Kamera halkası: hızlı kontrol artık oyunun üstünde yer kaplamıyor, ön kameranın çevresinde ince bir ışık; dokununca panel açılır
-- Halka rengi durumu gösterir: kırmızı canlı, sarı mikrofon kapalı, mavi bağlanıyor
-- Eski balonu istersen Ayarlar > Katmanlar > Hızlı kontrol'den geri seçebilirsin
+- Kamera halkası artık kameranın üstüne oturuyor (önce biraz içeride kalıyordu) ve daha sıkı sarıyor
+- Halkayı kameraya oturt: yeri ve boyutu düğmelerle ince ayarla (Ayarlar > Katmanlar)

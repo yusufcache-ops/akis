@@ -48,14 +48,23 @@ enum class RingSide { TOP, LEFT, RIGHT }
 
 /**
  * Kamera çentiğinin sınırlarından deliğin kendisini bulur. Sınır çoğu telefonda ekran kenarına kadar uzanır;
- * delik o dikdörtgenin kenardan uzak ucundadır. Yarıçap [minR]..[maxR] arasında tutulur.
+ * delik o dikdörtgenin kenardan uzak ucundan [margin] kadar içeridedir (Galaxy S26 Ultra'da ölçüldü: ~5 dp).
+ * Yarıçap [minR]..[maxR] arasında tutulur.
  */
-fun holeFrom(left: Int, top: Int, right: Int, bottom: Int, screenW: Int, screenH: Int, minR: Int, maxR: Int): Hole {
+fun holeFrom(left: Int, top: Int, right: Int, bottom: Int, screenW: Int, screenH: Int, margin: Int, minR: Int, maxR: Int): Hole {
     val w = right - left; val h = bottom - top
     val half = min(w, h) / 2
-    val cx = when { w <= h -> (left + right) / 2; left <= 0 -> right - half; right >= screenW -> left + half; else -> (left + right) / 2 }
-    val cy = when { h <= w -> (top + bottom) / 2; top <= 0 -> bottom - half; bottom >= screenH -> top + half; else -> (top + bottom) / 2 }
+    val cx = when { w <= h -> (left + right) / 2; left <= 0 -> maxOf(right - half - margin, half); right >= screenW -> minOf(left + half + margin, screenW - half); else -> (left + right) / 2 }
+    val cy = when { h <= w -> (top + bottom) / 2; top <= 0 -> maxOf(bottom - half - margin, half); bottom >= screenH -> minOf(top + half + margin, screenH - half); else -> (top + bottom) / 2 }
     return Hole(cx, cy, half.coerceIn(minR, maxR))
+}
+
+/** Elle yapılan ince ayarı ekler. [dx], [dy] telefon dik tutulurkenki yöndedir (px); [rotation] Surface.ROTATION_* değeridir. */
+fun Hole.adjusted(dx: Int, dy: Int, dr: Int, rotation: Int): Hole = when (rotation) {
+    1 -> Hole(cx + dy, cy - dx, r + dr)
+    2 -> Hole(cx - dx, cy - dy, r + dr)
+    3 -> Hole(cx - dy, cy + dx, r + dr)
+    else -> Hole(cx + dx, cy + dy, r + dr)
 }
 
 /** Dikeyde panel üstten, yatayda kameranın bulunduğu yan kenardan açılır. */
@@ -68,8 +77,9 @@ fun ringSide(hole: Hole, screenW: Int, screenH: Int): RingSide = when {
 /**
  * Hızlı kontrol halkası: ön kameranın çevresinde ince bir ışık. Dokununca kameradan panel açılır.
  * Akış ekrandayken gizlenir. "Diğer uygulamaların üzerinde göster" izni ister; ana iş parçacığında kullanılır.
+ * [preview] ayar içindir: Akış ekrandayken de görünür, dokunmayı almaz.
  */
-internal class Ring(private val ctx: Context, private val onStop: () -> Unit) : QuickControl, LifecycleOwner, SavedStateRegistryOwner {
+internal class Ring(private val ctx: Context, private val preview: Boolean = false, private val onStop: () -> Unit) : QuickControl, LifecycleOwner, SavedStateRegistryOwner {
     private val wm = ctx.getSystemService(WindowManager::class.java)
     private val displays = ctx.getSystemService(DisplayManager::class.java)
     private val registry = LifecycleRegistry(this)
@@ -87,8 +97,9 @@ internal class Ring(private val ctx: Context, private val onStop: () -> Unit) : 
     /** Halka her yeniden göründüğünde artar: mikrofon durumu ayarlardan tazelenir. */
     private var shown by mutableIntStateOf(0)
     private var root: Root? = null
+    private var fit = Settings.load(ctx)
     private val onAppVisible: (Boolean) -> Unit = { visible ->
-        if (visible) toggle(false) else shown++
+        if (visible) toggle(false) else { shown++; refit(Settings.load(ctx)) }
         root?.visibility = if (visible) View.GONE else View.VISIBLE
     }
     // Ekran 180 derece dönünce yapılandırma değişmez ama kamera karşı kenara geçer; bu yüzden ekran dinlenir
@@ -109,6 +120,7 @@ internal class Ring(private val ctx: Context, private val onStop: () -> Unit) : 
         layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         if (Build.VERSION.SDK_INT >= 30) fitInsetsTypes = 0
+        if (preview) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
     }
 
     override fun show() {
@@ -121,10 +133,10 @@ internal class Ring(private val ctx: Context, private val onStop: () -> Unit) : 
             addView(ComposeView(ctx).apply { setContent { AppTheme { this@Ring.RingContent() } } })
         }
         place()
-        view.visibility = if (Live.appVisible) View.GONE else View.VISIBLE
+        view.visibility = if (Live.appVisible && !preview) View.GONE else View.VISIBLE
         wm.addView(view, lp)
         root = view
-        Live.appVisibleListeners += onAppVisible
+        if (!preview) Live.appVisibleListeners += onAppVisible
         displays.registerDisplayListener(onDisplay, Handler(Looper.getMainLooper()))
     }
 
@@ -136,6 +148,9 @@ internal class Ring(private val ctx: Context, private val onStop: () -> Unit) : 
         runCatching { wm.removeView(view) }
         registry.currentState = Lifecycle.State.DESTROYED
     }
+
+    /** Halkanın elle yapılan yer ve boyut ayarını uygular. */
+    fun refit(s: Settings) { fit = s; update() }
 
     private fun toggle(value: Boolean) {
         if (open == value) return
@@ -156,7 +171,9 @@ internal class Ring(private val ctx: Context, private val onStop: () -> Unit) : 
         val sw = size.widthPixels; val sh = size.heightPixels
         val rect = display.cutout?.boundingRects?.firstOrNull { !it.isEmpty }
         // Kamera deliği yoksa halka üst ortada durur
-        hole = rect?.let { holeFrom(it.left, it.top, it.right, it.bottom, sw, sh, px(6f), px(16f)) } ?: Hole(sw / 2, px(22f), px(8f))
+        hole = (rect?.let { holeFrom(it.left, it.top, it.right, it.bottom, sw, sh, px(5.2f), px(6f), px(16f)) } ?: Hole(sw / 2, px(22f), px(8f)))
+            .adjusted(px(fit.ringX / 2f), px(fit.ringY / 2f), px(fit.ringSize / 2f), @Suppress("DEPRECATION") display.rotation)
+            .let { it.copy(r = it.r.coerceAtLeast(px(4f))) }
         side = ringSide(hole, sw, sh)
         if (!open) {
             val half = px(TOUCH_DP / 2f)
@@ -186,9 +203,9 @@ internal class Ring(private val ctx: Context, private val onStop: () -> Unit) : 
     private fun RingContent() {
         var micOn by remember(shown) { mutableStateOf(Settings.load(ctx).mic) }
         val phase = Live.phase
-        val live = phase is Phase.Live
+        val live = phase is Phase.Live || preview
         if (!open) {
-            CameraRing(live, micOn, (hole.r / density).dp) { toggle(true) }
+            CameraRing(live, micOn || preview, (hole.r / density).dp) { toggle(true) }
             return
         }
         // Saat yalnızca panel açıkken işler: kapalı halka ekranı boşuna yenilemez

@@ -554,6 +554,7 @@ fun SettingsScreen(onDetail: (Boolean) -> Unit = {}) {
                             ChipRow(listOf(true, false), s.ring, { if (it) "Kamera halkası" else "Balon" }) { set(s.copy(ring = it)) }
                             Text(if (s.ring) "Halkaya dokununca panel açılır. Kırmızı: canlı, sarı: mikrofon kapalı, mavi: bağlanıyor" else "Balon sürüklenebilir, dokununca menü açılır",
                                 style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
+                            if (s.ring) RingFit(s, ::set)
                         }
                     }
                     Section("Yayın katmanları") {

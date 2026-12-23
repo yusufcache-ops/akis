@@ -19,6 +19,10 @@ data class Settings(
     val bubble: Boolean = true,
     /** Hızlı kontrolün görünümü: true kamera halkası, false balon. */
     val ring: Boolean = true,
+    /** Halkanın elle ince ayarı (yarım dp adım; telefon dik tutulurken sağa, aşağı, büyük artı). */
+    val ringX: Int = 0,
+    val ringY: Int = 0,
+    val ringSize: Int = 0,
     val reconnect: Boolean = true,
     val brbText: String = "Birazdan döneceğim",
     val endText: String = "Yayın bitti, izlediğin için teşekkürler",
@@ -55,7 +59,8 @@ data class Settings(
             .putString("kalite", quality.name).putInt("fps", fps).putBoolean("dikey", portrait)
             .putBoolean("oyun_sesi", gameAudio).putBoolean("mikrofon", mic)
             .putInt("oyun_seviye", gameVolume).putInt("mikrofon_seviye", micVolume)
-            .putBoolean("balon", bubble).putBoolean("halka", ring).putBoolean("yeniden_baglan", reconnect)
+            .putBoolean("balon", bubble).putBoolean("halka", ring)
+            .putInt("halka_x", ringX).putInt("halka_y", ringY).putInt("halka_boyut", ringSize).putBoolean("yeniden_baglan", reconnect)
             .putString("ara_yazi", brbText).putString("kapanis_yazi", endText)
             .putInt("bit_hizi", videoKbpsCustom).putBoolean("cbr", cbr)
             .putInt("anahtar_kare", keyframeSec).putInt("ses_bit_hizi", audioKbps)
@@ -66,6 +71,8 @@ data class Settings(
     companion object {
         const val DEFAULT_SERVER = "https://yayin.eggarcade.org/w"
         val FPS = listOf(30, 60)
+        /** Halka ince ayarının sınırı (yarım dp adım): 20 dp. */
+        const val RING_MAX = 40
         const val MIN_KBPS = 300
         const val MAX_KBPS = 20000
         val KEYFRAME_SEC = listOf(0, 1, 2, 4)
@@ -93,6 +100,9 @@ data class Settings(
                 micVolume = p.getInt("mikrofon_seviye", d.micVolume).coerceIn(0, 100),
                 bubble = p.getBoolean("balon", d.bubble),
                 ring = p.getBoolean("halka", d.ring),
+                ringX = p.getInt("halka_x", 0).coerceIn(-RING_MAX, RING_MAX),
+                ringY = p.getInt("halka_y", 0).coerceIn(-RING_MAX, RING_MAX),
+                ringSize = p.getInt("halka_boyut", 0).coerceIn(-RING_MAX, RING_MAX),
                 reconnect = p.getBoolean("yeniden_baglan", d.reconnect),
                 brbText = p.getString("ara_yazi", d.brbText) ?: d.brbText,
                 endText = p.getString("kapanis_yazi", d.endText) ?: d.endText,

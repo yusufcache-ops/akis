@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.lexi.akis.stream.adjusted
 
 class AkisTest {
     private fun release(tag: String, apk: Boolean = true, draft: Boolean = false) = """
@@ -187,7 +188,7 @@ class AkisTest {
     }
 
     @Test fun kameraHalkasi() {
-        fun hole(l: Int, t: Int, r: Int, b: Int, w: Int, h: Int) = com.lexi.akis.stream.holeFrom(l, t, r, b, w, h, 10, 60)
+        fun hole(l: Int, t: Int, r: Int, b: Int, w: Int, h: Int) = com.lexi.akis.stream.holeFrom(l, t, r, b, w, h, 0, 10, 60)
         // Dikey: sınır üst kenara uzanır, delik alt ucundadır
         assertEquals(com.lexi.akis.stream.Hole(540, 60, 40), hole(500, 0, 580, 100, 1080, 2340))
         // Yatay: aynı delik solda ve sağda
@@ -196,6 +197,15 @@ class AkisTest {
         // Kenara uzanmayan kare sınır; aşırı küçük ve büyük yarıçaplar sınırlanır
         assertEquals(com.lexi.akis.stream.Hole(540, 60, 30), hole(510, 30, 570, 90, 1080, 2340))
         assertEquals(10, hole(535, 30, 545, 40, 1080, 2340).r); assertEquals(60, hole(240, 0, 840, 200, 1080, 2340).r)
+        // S26 Ultra fotoğrafından ölçülen: sınır 0..104, delik merkezi 59, yarıçap 30 (yatay sol ve sağ)
+        val s26 = com.lexi.akis.stream.holeFrom(0, 510, 104, 570, 2340, 1080, 14, 10, 60)
+        assertEquals(com.lexi.akis.stream.Hole(60, 540, 30), s26)
+        assertEquals(com.lexi.akis.stream.Hole(2280, 540, 30), com.lexi.akis.stream.holeFrom(2236, 510, 2340, 570, 2340, 1080, 14, 10, 60))
+        assertEquals(com.lexi.akis.stream.Hole(540, 60, 30), com.lexi.akis.stream.holeFrom(510, 0, 570, 104, 1080, 2340, 14, 10, 60))
+        // İnce ayar telefonla birlikte döner: dikte aşağı (dy) = solda sağa, sağda sola
+        fun turned(rotation: Int) = com.lexi.akis.stream.Hole(100, 100, 30).adjusted(3, 5, 2, rotation).let { listOf(it.cx, it.cy, it.r) }
+        assertEquals(listOf(103, 105, 32), turned(0)); assertEquals(listOf(105, 97, 32), turned(1))
+        assertEquals(listOf(97, 95, 32), turned(2)); assertEquals(listOf(95, 103, 32), turned(3))
         val side = { x: Int, w: Int, h: Int -> com.lexi.akis.stream.ringSide(com.lexi.akis.stream.Hole(x, 60, 40), w, h) }
         assertEquals(com.lexi.akis.stream.RingSide.TOP, side(540, 1080, 2340)); assertEquals(com.lexi.akis.stream.RingSide.TOP, side(100, 1080, 2340))
         assertEquals(com.lexi.akis.stream.RingSide.LEFT, side(60, 2340, 1080)); assertEquals(com.lexi.akis.stream.RingSide.RIGHT, side(2280, 2340, 1080))
