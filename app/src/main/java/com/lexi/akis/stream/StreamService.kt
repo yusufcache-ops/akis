@@ -25,7 +25,7 @@ class StreamService : Service() {
 
     private val main = Handler(Looper.getMainLooper())
     private var engine: Engine? = null
-    private var bubble: Bubble? = null
+    private var bubble: QuickControl? = null
     private var layers: Layers? = null
     private var settings = Settings()
     private var tries = 0
@@ -73,12 +73,15 @@ class StreamService : Service() {
                 override fun failed(message: String) = main.post { onFailed(message) }.let {}
                 override fun projectionStopped() = main.post { finish(Phase.Idle) }.let {}
             }).also { it.start(); Live.preview = it }
-            if (settings.bubble && android.provider.Settings.canDrawOverlays(this))
-                bubble = runCatching { Bubble(this) { finish(Phase.Idle) }.also { it.show() } }
-                    .onFailure { Log.w(TAG, "Balon gösterilemedi", it) }.getOrNull()
             if (android.provider.Settings.canDrawOverlays(this))
                 layers = runCatching { Layers(this, settings.chatUrl, settings.alertUrl).takeIf { !it.empty }?.also { it.show() } }
                     .onFailure { Log.w(TAG, "Katmanlar gösterilemedi", it) }.getOrNull()
+            // Katmanlardan sonra eklenir: üstlerinde kalsın
+            if (settings.bubble && android.provider.Settings.canDrawOverlays(this)) {
+                val stop = { finish(Phase.Idle) }
+                bubble = runCatching { (if (settings.ring) Ring(this, stop) else Bubble(this, stop)).also { it.show() } }
+                    .onFailure { Log.w(TAG, "Hızlı kontrol gösterilemedi", it) }.getOrNull()
+            }
             main.postDelayed(ticker, 1000)
         } catch (e: Exception) {
             Log.e(TAG, "Yayın başlatılamadı", e)

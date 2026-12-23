@@ -187,7 +187,7 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
     // Balon ya da katman açıksa ve izni yoksa önce sistemin izin ekranı açılır; dönünce yayın akışı sürer
     val overlay = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (!android.provider.Settings.canDrawOverlays(ctx))
-            Toast.makeText(ctx, "Üstte gösterme izni verilmedi: yayın balon ve katmanlar olmadan başlar.", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, "Üstte gösterme izni verilmedi: yayın hızlı kontrol ve katmanlar olmadan başlar.", Toast.LENGTH_LONG).show()
         startStream()
     }
     fun start() {
@@ -430,7 +430,7 @@ private fun summary(g: SettingsGroup, s: Settings, crash: Boolean): String = whe
         else -> "Ses kapalı"
     } + " · " + if (s.stereo) "Stereo" else "Mono"
     SettingsGroup.SCENES -> "Ara verdik ve Kapanış yazıları"
-    SettingsGroup.LAYERS -> (if (s.bubble) "Balon açık" else "Balon kapalı") + " · " + when {
+    SettingsGroup.LAYERS -> (if (!s.bubble) "Hızlı kontrol kapalı" else if (s.ring) "Kamera halkası" else "Balon") + " · " + when {
         s.chatUrl.isNotBlank() && s.alertUrl.isNotBlank() -> "sohbet ve uyarı açık"
         s.chatUrl.isNotBlank() -> "sohbet açık"
         s.alertUrl.isNotBlank() -> "uyarı açık"
@@ -547,8 +547,14 @@ fun SettingsScreen(onDetail: (Boolean) -> Unit = {}) {
                     LgTextField("\"Kapanış\" yazısı", s.endText, { set(s.copy(endText = it)) }, Modifier.padding(top = Lg.space3))
                 }
                 SettingsGroup.LAYERS -> {
-                    Section("Balon") {
-                        ToggleRow("Hızlı kontrol balonu", s.bubble, desc = "Oyunun üstünde: sustur, sahne değiştir, durdur") { set(s.copy(bubble = it)) }
+                    Section("Hızlı kontrol") {
+                        ToggleRow("Hızlı kontrol", s.bubble, desc = "Oyunun üstünde: sustur, sahne değiştir, durdur") { set(s.copy(bubble = it)) }
+                        if (s.bubble) {
+                            FieldLabel("Görünüm")
+                            ChipRow(listOf(true, false), s.ring, { if (it) "Kamera halkası" else "Balon" }) { set(s.copy(ring = it)) }
+                            Text(if (s.ring) "Halkaya dokununca panel açılır. Kırmızı: canlı, sarı: mikrofon kapalı, mavi: bağlanıyor" else "Balon sürüklenebilir, dokununca menü açılır",
+                                style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
+                        }
                     }
                     Section("Yayın katmanları") {
                         LgTextField("Sohbet katmanı adresi", s.chatUrl, { set(s.copy(chatUrl = it.trim())) },

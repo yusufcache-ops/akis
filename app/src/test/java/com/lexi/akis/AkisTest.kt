@@ -186,6 +186,22 @@ class AkisTest {
         assertEquals(-96, t.ambientDb(ShortArray(rate * 10), 1)); assertEquals(-96, t.ambientDb(ShortArray(10), 1))
     }
 
+    @Test fun kameraHalkasi() {
+        fun hole(l: Int, t: Int, r: Int, b: Int, w: Int, h: Int) = com.lexi.akis.stream.holeFrom(l, t, r, b, w, h, 10, 60)
+        // Dikey: sınır üst kenara uzanır, delik alt ucundadır
+        assertEquals(com.lexi.akis.stream.Hole(540, 60, 40), hole(500, 0, 580, 100, 1080, 2340))
+        // Yatay: aynı delik solda ve sağda
+        assertEquals(com.lexi.akis.stream.Hole(60, 540, 40), hole(0, 500, 100, 580, 2340, 1080))
+        assertEquals(com.lexi.akis.stream.Hole(2280, 540, 40), hole(2240, 500, 2340, 580, 2340, 1080))
+        // Kenara uzanmayan kare sınır; aşırı küçük ve büyük yarıçaplar sınırlanır
+        assertEquals(com.lexi.akis.stream.Hole(540, 60, 30), hole(510, 30, 570, 90, 1080, 2340))
+        assertEquals(10, hole(535, 30, 545, 40, 1080, 2340).r); assertEquals(60, hole(240, 0, 840, 200, 1080, 2340).r)
+        val side = { x: Int, w: Int, h: Int -> com.lexi.akis.stream.ringSide(com.lexi.akis.stream.Hole(x, 60, 40), w, h) }
+        assertEquals(com.lexi.akis.stream.RingSide.TOP, side(540, 1080, 2340)); assertEquals(com.lexi.akis.stream.RingSide.TOP, side(100, 1080, 2340))
+        assertEquals(com.lexi.akis.stream.RingSide.LEFT, side(60, 2340, 1080)); assertEquals(com.lexi.akis.stream.RingSide.RIGHT, side(2280, 2340, 1080))
+        assertEquals(com.lexi.akis.stream.RingSide.TOP, side(1170, 2340, 1080)) // deliksiz telefon, yatay
+    }
+
     @Test fun sesTamponu() {
         val j = com.lexi.akis.stream.JitterBuffer(cushion = 4, max = 8)
         val out = ShortArray(2)

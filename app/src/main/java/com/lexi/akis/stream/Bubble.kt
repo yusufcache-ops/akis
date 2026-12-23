@@ -40,12 +40,18 @@ import com.lexi.akis.ui.Lg
 import kotlinx.coroutines.delay
 import kotlin.math.hypot
 
+/** Yayın sürerken oyunun üstünde duran hızlı kontrol: kamera halkası ([Ring]) ya da balon ([Bubble]). */
+internal interface QuickControl {
+    fun show()
+    fun hide()
+}
+
 /**
  * Hızlı kontrol balonu: yayın sürerken diğer uygulamaların üstünde durur.
  * Sürüklenince en yakın kenara yapışır; dokununca menü açılır. Akış ekrandayken gizlenir.
  * "Diğer uygulamaların üzerinde göster" izni ister; ana iş parçacığında kullanılır.
  */
-internal class Bubble(private val ctx: Context, private val onStop: () -> Unit) : LifecycleOwner, SavedStateRegistryOwner {
+internal class Bubble(private val ctx: Context, private val onStop: () -> Unit) : QuickControl, LifecycleOwner, SavedStateRegistryOwner {
     private val wm = ctx.getSystemService(WindowManager::class.java)
     private val registry = LifecycleRegistry(this)
     private val saved = SavedStateRegistryController.create(this)
@@ -73,7 +79,7 @@ internal class Bubble(private val ctx: Context, private val onStop: () -> Unit) 
         PixelFormat.TRANSLUCENT,
     )
 
-    fun show() {
+    override fun show() {
         if (root != null) return
         saved.performRestore(null)
         registry.currentState = Lifecycle.State.RESUMED
@@ -91,7 +97,7 @@ internal class Bubble(private val ctx: Context, private val onStop: () -> Unit) 
         Live.appVisibleListeners += onAppVisible
     }
 
-    fun hide() {
+    override fun hide() {
         val view = root ?: return
         root = null
         Live.appVisibleListeners -= onAppVisible

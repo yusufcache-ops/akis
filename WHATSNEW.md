@@ -1,2 +1,3 @@
-- Ses testi: Ayarlar > Ses'te 10 saniye kaydedip sesini dinle, gürültü engellemenin farkını duy ve ortam sesini dB olarak gör; yayın açmak gerekmez
-- Ekran hareketsizken izleyicide görüntünün donmuş görünmesi için düzeltme: son kare gönderilmeye devam eder
+- Kamera halkası: hızlı kontrol artık oyunun üstünde yer kaplamıyor, ön kameranın çevresinde ince bir ışık; dokununca panel açılır
+- Halka rengi durumu gösterir: kırmızı canlı, sarı mikrofon kapalı, mavi bağlanıyor
+- Eski balonu istersen Ayarlar > Katmanlar > Hızlı kontrol'den geri seçebilirsin

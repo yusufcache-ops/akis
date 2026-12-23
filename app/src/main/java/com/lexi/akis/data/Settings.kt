@@ -17,6 +17,8 @@ data class Settings(
     val gameVolume: Int = 100,
     val micVolume: Int = 100,
     val bubble: Boolean = true,
+    /** Hızlı kontrolün görünümü: true kamera halkası, false balon. */
+    val ring: Boolean = true,
     val reconnect: Boolean = true,
     val brbText: String = "Birazdan döneceğim",
     val endText: String = "Yayın bitti, izlediğin için teşekkürler",
@@ -53,7 +55,7 @@ data class Settings(
             .putString("kalite", quality.name).putInt("fps", fps).putBoolean("dikey", portrait)
             .putBoolean("oyun_sesi", gameAudio).putBoolean("mikrofon", mic)
             .putInt("oyun_seviye", gameVolume).putInt("mikrofon_seviye", micVolume)
-            .putBoolean("balon", bubble).putBoolean("yeniden_baglan", reconnect)
+            .putBoolean("balon", bubble).putBoolean("halka", ring).putBoolean("yeniden_baglan", reconnect)
             .putString("ara_yazi", brbText).putString("kapanis_yazi", endText)
             .putInt("bit_hizi", videoKbpsCustom).putBoolean("cbr", cbr)
             .putInt("anahtar_kare", keyframeSec).putInt("ses_bit_hizi", audioKbps)
@@ -90,6 +92,7 @@ data class Settings(
                 gameVolume = p.getInt("oyun_seviye", d.gameVolume).coerceIn(0, 100),
                 micVolume = p.getInt("mikrofon_seviye", d.micVolume).coerceIn(0, 100),
                 bubble = p.getBoolean("balon", d.bubble),
+                ring = p.getBoolean("halka", d.ring),
                 reconnect = p.getBoolean("yeniden_baglan", d.reconnect),
                 brbText = p.getString("ara_yazi", d.brbText) ?: d.brbText,
                 endText = p.getString("kapanis_yazi", d.endText) ?: d.endText,
