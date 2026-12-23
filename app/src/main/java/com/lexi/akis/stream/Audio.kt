@@ -9,12 +9,15 @@ import kotlin.math.roundToInt
 object AudioBus {
     @Volatile var micGain = 1f
     @Volatile var gameGain = 1f
+    /** Mikrofon gürültü engelleme: 0 kapalı, 1 normal, 2 güçlü. */
+    @Volatile var noise = 0
     /** Son okumadan beri gönderilen en yüksek seviye (0..32767). */
     @Volatile var micPeak = 0
     @Volatile var gamePeak = 0
 
     fun apply(s: Settings) {
         micGain = gain(s.mic, s.micVolume)
+        noise = s.noise
         gameGain = gain(s.gameAudio, s.gameVolume)
     }
 

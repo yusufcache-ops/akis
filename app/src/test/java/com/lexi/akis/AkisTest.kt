@@ -124,6 +124,48 @@ class AkisTest {
         assertEquals("m=video 9\r\na=rtpmap:102 H264/90000", f("m=video 9\r\na=rtpmap:102 H264/90000"))
     }
 
+    @Test fun gurultuEngelleme() {
+        val rate = 48000; val n = rate * 8; val lag = com.lexi.akis.stream.Denoiser.SIZE
+        val rnd = java.util.Random(1)
+        // Trafo uğultusu: 100 Hz ve katları + hafif hışırtı
+        val hum = DoubleArray(n) { i -> (1..10).sumOf { h -> 1500.0 / h * Math.sin(2 * Math.PI * 100 * h * i / rate + h) } + rnd.nextGaussian() * 60 }
+        // Konuşma benzeri: perdesi oynayan harmonikler, 0,35 sn hece, 0,2 sn ara
+        var ph = 0.0
+        val voice = DoubleArray(n) { i ->
+            val t = i.toDouble() / rate; ph += 2 * Math.PI * (150 + 25 * Math.sin(2 * Math.PI * 0.9 * t)) / rate
+            val u = t % 0.55; val env = if (u < 0.35) Math.pow(Math.sin(Math.PI * u / 0.35), 2.0) else 0.0
+            env * (1..20).sumOf { h -> 5000.0 / h * Math.sin(h * ph) }
+        }
+        fun run(x: DoubleArray, level: Int): ShortArray {
+            val pcm = ShortArray(n) { x[it].toInt().coerceIn(-32768, 32767).toShort() }
+            val d = com.lexi.akis.stream.Denoiser(rate, 1); val b = ShortArray(480); var i = 0
+            while (i < n) { System.arraycopy(pcm, i, b, 0, 480); d.process(b, 480, level); System.arraycopy(b, 0, pcm, i, 480); i += 480 }
+            return pcm
+        }
+        val from = rate * 3
+        fun db(a: Double, b: Double) = 10 * Math.log10(a / b)
+        fun snr(out: ShortArray, delay: Int): Double {
+            var s = 0.0; var e = 0.0
+            for (i in from until n) { val v = voice[i - delay]; s += v * v; e += (out[i] - v) * (out[i] - v) }
+            return db(s, e)
+        }
+        val mixed = DoubleArray(n) { hum[it] + voice[it] }
+        val before = snr(ShortArray(n) { mixed[it].toInt().coerceIn(-32768, 32767).toShort() }, 0)
+        for (level in 1..2) {
+            val quiet = run(hum, level)
+            val cut = db((from until n).sumOf { hum[it] * hum[it] }, (from until n).sumOf { quiet[it].toDouble() * quiet[it] })
+            val clean = snr(run(voice, level), lag); val after = snr(run(mixed, level), lag)
+            println("GURULTU seviye=$level ugultu=-%.1f dB, temiz ses SNR=%.1f dB, karisik SNR %.1f -> %.1f dB".format(cut, clean, before, after))
+            assertTrue("uğultu $cut", cut > 17); assertTrue("temiz $clean", clean > 20); assertTrue("karışık $before $after", after > before + 5)
+        }
+        // Stereo: kanallar karışmaz
+        val st = ShortArray(9600) { if (it % 2 == 0) (3000 * Math.sin(it * 0.05)).toInt().toShort() else 0 }
+        com.lexi.akis.stream.Denoiser(rate, 2).process(st, st.size, 1)
+        assertTrue((1 until st.size step 2).all { st[it].toInt() == 0 })
+        // Hız: 8 sn ses gerçek zamandan çok daha kısa sürede işlenmeli
+        val t0 = System.nanoTime(); run(mixed, 2); println("GURULTU sure=${(System.nanoTime() - t0) / 1_000_000} ms / 8000 ms ses")
+    }
+
     @Test fun sesTamponu() {
         val j = com.lexi.akis.stream.JitterBuffer(cushion = 4, max = 8)
         val out = ShortArray(2)

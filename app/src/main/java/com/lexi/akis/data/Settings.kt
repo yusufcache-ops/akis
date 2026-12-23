@@ -30,6 +30,8 @@ data class Settings(
     val audioKbps: Int = 0,
     /** Ham mikrofon: telefonun ve WebRTC'nin ses işlemesi (yankı, gürültü) kapalı. */
     val micRaw: Boolean = false,
+    /** Mikrofonda sabit gürültü (uğultu, fan) engelleme: 0 kapalı, 1 normal, 2 güçlü. */
+    val noise: Int = 1,
     /** Ses iki kanal (stereo) gider; kapalıysa tek kanal. */
     val stereo: Boolean = false,
     /** Yayında oyunun üstünde gösterilecek sohbet ve uyarı sayfaları; boşsa kapalı. */
@@ -55,7 +57,7 @@ data class Settings(
             .putString("ara_yazi", brbText).putString("kapanis_yazi", endText)
             .putInt("bit_hizi", videoKbpsCustom).putBoolean("cbr", cbr)
             .putInt("anahtar_kare", keyframeSec).putInt("ses_bit_hizi", audioKbps)
-            .putBoolean("mikrofon_ham", micRaw).putBoolean("stereo", stereo).putString("sohbet_adres", chatUrl).putString("uyari_adres", alertUrl)
+            .putBoolean("mikrofon_ham", micRaw).putBoolean("stereo", stereo).putInt("gurultu", noise).putString("sohbet_adres", chatUrl).putString("uyari_adres", alertUrl)
             .apply()
     }
 
@@ -65,7 +67,10 @@ data class Settings(
         const val MIN_KBPS = 300
         const val MAX_KBPS = 20000
         val KEYFRAME_SEC = listOf(0, 1, 2, 4)
-        val AUDIO_KBPS = listOf(0, 64, 96, 128)
+        /** Opus'un desteklediği en yüksek ses bit hızı (RFC 6716). */
+        const val MAX_AUDIO_KBPS = 510
+        /** Ses bit hızı sürgüsünün adımı; sürgünün en solu (0) otomatiktir. */
+        const val AUDIO_STEP = 10
 
         fun recommendedKbps(q: Quality, fps: Int): Int {
             val base = when (q) { Quality.P480 -> 1500; Quality.P720 -> 2500; Quality.P1080 -> 4500 }
@@ -91,9 +96,10 @@ data class Settings(
                 videoKbpsCustom = p.getInt("bit_hizi", 0).coerceIn(0, MAX_KBPS),
                 cbr = p.getBoolean("cbr", d.cbr),
                 keyframeSec = p.getInt("anahtar_kare", 0).takeIf { it in KEYFRAME_SEC } ?: 0,
-                audioKbps = p.getInt("ses_bit_hizi", 0).takeIf { it in AUDIO_KBPS } ?: 0,
+                audioKbps = p.getInt("ses_bit_hizi", 0).coerceIn(0, MAX_AUDIO_KBPS),
                 micRaw = p.getBoolean("mikrofon_ham", d.micRaw),
                 stereo = p.getBoolean("stereo", d.stereo),
+                noise = p.getInt("gurultu", d.noise).coerceIn(0, 2),
                 chatUrl = p.getString("sohbet_adres", "") ?: "",
                 alertUrl = p.getString("uyari_adres", "") ?: "",
             )

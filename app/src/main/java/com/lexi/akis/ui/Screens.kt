@@ -351,35 +351,35 @@ private fun AudioRow(name: String, on: Boolean, volume: Int, level: Int?, iconOn
                     }
                 }
             }
-            VolumeSlider(name, volume, on, onVolume)
+            VolumeSlider(name, volume, on, onChange = onVolume)
         }
         Text(if (on) "%$volume" else "Kapalı", style = LgType.version, color = if (on) c.ink else c.dangerText,
             textAlign = TextAlign.End, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 10.dp, top = 8.dp).width(52.dp))
     }
 }
 
-/** Tasarımdaki kaydırıcı: 6 dp iz, 22 dp beyaz top, 0–100. Dokunma alanı 38 dp. */
+/** Tasarımdaki kaydırıcı: 6 dp iz, 22 dp beyaz top, 0–[max]. Dokunma alanı 38 dp. */
 @Composable
-private fun VolumeSlider(label: String, value: Int, on: Boolean, onChange: (Int) -> Unit) {
+private fun VolumeSlider(label: String, value: Int, on: Boolean, max: Int = 100, onChange: (Int) -> Unit) {
     val c = Lg.c
     val change by rememberUpdatedState(onChange)
     val thumb = 22.dp
     var width by remember { mutableStateOf(0) }
-    val frac = value.coerceIn(0, 100) / 100f
+    val frac = value.coerceIn(0, max) / max.toFloat()
     val fill = if (on) c.brand else Color(0xFFA7B0C4)
     Box(
         Modifier.fillMaxWidth().height(38.dp).onSizeChanged { width = it.width }
             .semantics {
                 contentDescription = label
                 progressBarRangeInfo = ProgressBarRangeInfo(frac, 0f..1f)
-                setProgress { change((it * 100).roundToInt().coerceIn(0, 100)); true }
+                setProgress { change((it * max).roundToInt().coerceIn(0, max)); true }
             }
-            .pointerInput(Unit) {
-                fun at(x: Float) = change((((x - thumb.toPx() / 2) / (size.width - thumb.toPx())) * 100).roundToInt().coerceIn(0, 100))
+            .pointerInput(max) {
+                fun at(x: Float) = change((((x - thumb.toPx() / 2) / (size.width - thumb.toPx())) * max).roundToInt().coerceIn(0, max))
                 detectTapGestures { at(it.x) }
             }
-            .pointerInput(Unit) {
-                fun at(x: Float) = change((((x - thumb.toPx() / 2) / (size.width - thumb.toPx())) * 100).roundToInt().coerceIn(0, 100))
+            .pointerInput(max) {
+                fun at(x: Float) = change((((x - thumb.toPx() / 2) / (size.width - thumb.toPx())) * max).roundToInt().coerceIn(0, max))
                 var x = 0f
                 detectHorizontalDragGestures(onDragStart = { x = it.x; at(x) }) { e, d -> e.consume(); x += d; at(x) }
             }
@@ -512,12 +512,22 @@ fun SettingsScreen(onDetail: (Boolean) -> Unit = {}) {
                     Section("Kaynaklar") {
                         ToggleRow("Oyun sesi", s.gameAudio) { set(s.copy(gameAudio = it)) }
                         ToggleRow("Mikrofon", s.mic) { set(s.copy(mic = it)) }
+                        FieldLabel("Mikrofon gürültü engelleme")
+                        ChipRow(listOf(0, 1, 2), s.noise, { listOf("Kapalı", "Normal", "Güçlü")[it] }) { set(s.copy(noise = it)) }
+                        Text("Trafo uğultusu, fan gibi sabit sesleri kısar; oyun sesine dokunmaz. Yayındayken de değişir",
+                            style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
                     }
                     Section("Gelişmiş") {
                         FieldLabel("Ses kanalı")
                         ChipRow(listOf(false, true), s.stereo, { if (it) "Stereo" else "Mono" }) { set(s.copy(stereo = it)) }
-                        FieldLabel("Ses bit hızı (kbps)")
-                        ChipRow(Settings.AUDIO_KBPS, s.audioKbps, { if (it == 0) "Otomatik" else "$it" }) { set(s.copy(audioKbps = it)) }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                            Box(Modifier.weight(1f)) { FieldLabel("Ses bit hızı") }
+                            Text(if (s.audioKbps == 0) "Otomatik" else "${s.audioKbps} kbps", style = LgType.version, color = c.ink)
+                        }
+                        VolumeSlider("Ses bit hızı", s.audioKbps / Settings.AUDIO_STEP, true, max = Settings.MAX_AUDIO_KBPS / Settings.AUDIO_STEP) {
+                            set(s.copy(audioKbps = it * Settings.AUDIO_STEP))
+                        }
+                        Text("En sol otomatik, en sağ ${Settings.MAX_AUDIO_KBPS} kbps (Opus'un üst sınırı)", style = LgType.numSm, color = c.inkFaint)
                         FieldLabel("Mikrofon modu")
                         ChipRow(listOf(false, true), s.micRaw, { if (it) "Ham" else "Standart" }) { set(s.copy(micRaw = it)) }
                         Text(if (s.micRaw) "Ham: yankı ve gürültü süzgeci yok, ses olduğu gibi gider" else "Standart: telefonun yankı ve gürültü süzgeci açık",

@@ -1,3 +1,2 @@
-- Yeni gezinme: alt panel kalktı; "Stüdyo" ve "Ayarlar" üstte iki büyük başlık, sayfalar yana kaydırılarak değişir
-- Ayarlar yeniden düzenlendi: altı grupluk kısa liste (Bağlantı, Görüntü, Ses, Sahneler, Katmanlar, Uygulama); her grup kendi sayfasında açılır
-- Her grubun satırında o anki ayarların özeti görünür
+- Mikrofon gürültü engelleme: trafo uğultusu, fan gibi sabit sesleri kısar, oyun sesine dokunmaz (Ayarlar > Ses: Kapalı, Normal, Güçlü; yayındayken de değişir)
+- Ses bit hızı artık sürgüyle ayarlanıyor: Otomatik ya da 10–510 kbps

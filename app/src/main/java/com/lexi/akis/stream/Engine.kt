@@ -87,6 +87,8 @@ internal class Engine(
     private var micPcm = ShortArray(0)
     private var gamePcm = ShortArray(0)
     private val peaks = IntArray(2)
+    private var denoiser: Denoiser? = null
+    private var denoiserKey = 0
     // Sahneler: ekran kareleri kapıdan geçer; hazır sahnede yerine sabit görüntü gider
     private val sink: CapturerObserver
     private val frameLock = Any()
@@ -189,6 +191,13 @@ internal class Engine(
         val n = minOf(bytes / 2, view.capacity())
         if (micPcm.size < n) { micPcm = ShortArray(n); gamePcm = ShortArray(n) }
         view.position(0); view.get(micPcm, 0, n)
+        // Gürültü engelleme yalnızca mikrofona: oyun sesi henüz katılmadı
+        val noise = AudioBus.noise
+        if (noise > 0) {
+            val key = rate * 10 + channels
+            val d = denoiser?.takeIf { denoiserKey == key } ?: Denoiser(rate, channels).also { denoiser = it; denoiserKey = key }
+            d.process(micPcm, n, noise)
+        } else denoiser = null
         val g = game?.takeIf { it.channels == channels && it.rate == rate }
         g?.read(gamePcm, n)
         mix(micPcm, if (g != null) gamePcm else null, n, AudioBus.micGain, AudioBus.gameGain, peaks)
