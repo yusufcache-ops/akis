@@ -1,1 +1,3 @@
-- Yön ayarına Otomatik eklendi: telefonu çevirince yayın da dikeye ya da yataya döner, bağlantı kopmaz (Ayarlar > Görüntü)
+- Takılma düzeltmesi: internet ya da telefon zorlanınca artık kare atlamak yerine çözünürlük kısa süre düşüyor (Ayarlar > Görüntü > İnternet zorlanınca)
+- Yayın sağlığı: Stüdyo'da takılmanın nereden geldiği yazıyor (internet, telefon ya da izleyici tarafı); yayın bitince de görünür
+- Deneme: PUBG gibi oyunlarda sesli sohbet açıkken mikrofonu yayınla paylaş (Ayarlar > Ses > Gelişmiş; telefon izni ister)

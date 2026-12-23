@@ -240,6 +240,21 @@ class AkisTest {
         assertEquals(1560 to 720, com.lexi.akis.stream.captureSize(2340, 1080, 720, p(0, 2340, 1080)))
     }
 
+    @Test fun yayinSagligi() {
+        fun run(n: Int, limit: (Int) -> String = { "none" }, lost: (Int) -> Long = { 0 }) =
+            (1..n).fold(com.lexi.akis.stream.Health()) { h, i -> h.add(com.lexi.akis.stream.Sample(2000, limit(i), i * 100L, lost(i), 40)) }
+        assertTrue(run(5).verdict().startsWith("Ölçülüyor"))
+        assertTrue(run(100).verdict().startsWith("Telefonundan sorunsuz"))
+        assertTrue(run(100, { if (it % 5 == 0) "bandwidth" else "none" }).let { it.network == 20 && it.verdict().startsWith("Yükleme") })
+        assertTrue(run(100, { if (it % 5 == 0) "cpu" else "none" }).verdict().startsWith("Telefon zorlanıyor"))
+        val loss = run(100, lost = { it * 5L }); assertEquals(5.0, loss.lossPercent, 0.01); assertTrue(loss.verdict().contains("paket kaybı"))
+        // Yeniden bağlanınca sayaçlar sıfırlansa da toplam korunur
+        val again = loss.dropped().add(com.lexi.akis.stream.Sample(2000, "none", 50, 1, 0))
+        assertEquals(10_050L, again.sent); assertEquals(501L, again.lost); assertEquals(40, again.rttMs)
+        assertTrue(again.verdict().startsWith("Bağlantı 1 kez"))
+        assertEquals(1, again.add(com.lexi.akis.stream.Sample(2000, "none", 60, 1, 0, micDead = true)).micDead); assertEquals(0, again.micDead)
+    }
+
     @Test fun sesTamponu() {
         val j = com.lexi.akis.stream.JitterBuffer(cushion = 4, max = 8)
         val out = ShortArray(2)

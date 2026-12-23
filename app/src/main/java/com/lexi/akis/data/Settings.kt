@@ -18,6 +18,8 @@ data class Settings(
     val quality: Quality = Quality.P720,
     val fps: Int = 30,
     val orientation: Orientation = Orientation.AUTO,
+    /** Ağ ya da telefon yetişmeyince: true çözünürlük düşer akıcı kalır, false net kalır kare atlar. */
+    val smooth: Boolean = true,
     val gameAudio: Boolean = true,
     val mic: Boolean = true,
     val gameVolume: Int = 100,
@@ -43,6 +45,8 @@ data class Settings(
     val audioKbps: Int = 0,
     /** Ham mikrofon: telefonun ve WebRTC'nin ses işlemesi (yankı, gürültü) kapalı. */
     val micRaw: Boolean = false,
+    /** Oyun mikrofonu kullanırken paylaşmayı dene (erişilebilirlik izni ister). */
+    val micShare: Boolean = false,
     /** Mikrofonda sabit gürültü (uğultu, fan) engelleme: 0 kapalı, 1 normal, 2 güçlü. */
     val noise: Int = 1,
     /** Ses iki kanal (stereo) gider; kapalıysa tek kanal. */
@@ -63,7 +67,7 @@ data class Settings(
     fun save(ctx: Context) {
         prefs(ctx).edit()
             .putString("sunucu", serverUrl).putString("anahtar", streamKey)
-            .putString("kalite", quality.name).putInt("fps", fps).putString("yon", orientation.name)
+            .putString("kalite", quality.name).putInt("fps", fps).putString("yon", orientation.name).putBoolean("akici", smooth)
             .putBoolean("oyun_sesi", gameAudio).putBoolean("mikrofon", mic)
             .putInt("oyun_seviye", gameVolume).putInt("mikrofon_seviye", micVolume)
             .putBoolean("balon", bubble).putString("kontrol", control.name).putInt("sallama", shakeLevel)
@@ -71,7 +75,7 @@ data class Settings(
             .putString("ara_yazi", brbText).putString("kapanis_yazi", endText)
             .putInt("bit_hizi", videoKbpsCustom).putBoolean("cbr", cbr)
             .putInt("anahtar_kare", keyframeSec).putInt("ses_bit_hizi", audioKbps)
-            .putBoolean("mikrofon_ham", micRaw).putBoolean("stereo", stereo).putInt("gurultu", noise).putString("sohbet_adres", chatUrl).putString("uyari_adres", alertUrl)
+            .putBoolean("mikrofon_ham", micRaw).putBoolean("mikrofon_paylas", micShare).putBoolean("stereo", stereo).putInt("gurultu", noise).putString("sohbet_adres", chatUrl).putString("uyari_adres", alertUrl)
             .apply()
     }
 
@@ -114,11 +118,13 @@ data class Settings(
                 reconnect = p.getBoolean("yeniden_baglan", d.reconnect),
                 brbText = p.getString("ara_yazi", d.brbText) ?: d.brbText,
                 endText = p.getString("kapanis_yazi", d.endText) ?: d.endText,
+                smooth = p.getBoolean("akici", d.smooth),
                 videoKbpsCustom = p.getInt("bit_hizi", 0).coerceIn(0, MAX_KBPS),
                 cbr = p.getBoolean("cbr", d.cbr),
                 keyframeSec = p.getInt("anahtar_kare", 0).takeIf { it in KEYFRAME_SEC } ?: 0,
                 audioKbps = p.getInt("ses_bit_hizi", 0).coerceIn(0, MAX_AUDIO_KBPS),
                 micRaw = p.getBoolean("mikrofon_ham", d.micRaw),
+                micShare = p.getBoolean("mikrofon_paylas", d.micShare),
                 stereo = p.getBoolean("stereo", d.stereo),
                 noise = p.getInt("gurultu", d.noise).coerceIn(0, 2),
                 chatUrl = p.getString("sohbet_adres", "") ?: "",

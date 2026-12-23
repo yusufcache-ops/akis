@@ -61,8 +61,10 @@ internal class Engine(
         .setUseStereoInput(s.stereo)
         .apply {
             // Ham mikrofon: görüşme kaynağı yerine düz mikrofon, telefonun yankı/gürültü süzgeçleri kapalı
-            if (s.micRaw) {
-                setAudioSource(MediaRecorder.AudioSource.MIC)
+            // Paylaşım açıksa ses tanıma kaynağı: Android oyunla aynı anda yalnızca buna izin verebilir
+            val share = s.micShare && MicShare.allowed(ctx)
+            if (s.micRaw || share) {
+                setAudioSource(if (share) MediaRecorder.AudioSource.VOICE_RECOGNITION else MediaRecorder.AudioSource.MIC)
                 setUseHardwareAcousticEchoCanceler(false)
                 setUseHardwareNoiseSuppressor(false)
             }
@@ -89,6 +91,7 @@ internal class Engine(
     private val peaks = IntArray(2)
     private var denoiser: Denoiser? = null
     private var denoiserKey = 0
+    private var zeros = 0L
     // Sahneler: ekran kareleri kapıdan geçer; hazır sahnede yerine sabit görüntü gider
     private val sink: CapturerObserver
     private val frameLock = Any()
@@ -120,7 +123,7 @@ internal class Engine(
         capturer = ScreenCapturerAndroid(projection, object : MediaProjection.Callback() {
             override fun onStop() { if (!stopped) events.projectionStopped() }
         })
-        videoSource = factory.createVideoSource(true) // ekran paylaşımı
+        videoSource = factory.createVideoSource(!s.smooth) // ekran paylaşımı sayılırsa zorlanınca kare atlar
         sink = videoSource.capturerObserver
         capturer.initialize(helper, ctx, object : CapturerObserver {
             override fun onCapturerStarted(ok: Boolean) = sink.onCapturerStarted(ok)
@@ -133,6 +136,7 @@ internal class Engine(
         })
         videoTrack = factory.createVideoTrack("ekran", videoSource)
         AudioBus.apply(s)
+        AudioBus.micDead = false
         // Oyun sesi varken yazılımsal gürültü/yankı/seviye işleme kapalı: müziği bozmasın
         val audio = MediaConstraints().apply {
             if (s.gameAudio || s.micRaw) listOf("googEchoCancellation", "googAutoGainControl", "googNoiseSuppression", "googHighpassFilter")
@@ -216,6 +220,11 @@ internal class Engine(
         val n = minOf(bytes / 2, view.capacity())
         if (micPcm.size < n) { micPcm = ShortArray(n); gamePcm = ShortArray(n) }
         view.position(0); view.get(micPcm, 0, n)
+        // Gerçek mikrofon hiçbir zaman uzun süre tam sıfır vermez; Android susturunca verir
+        var silent = true
+        for (i in 0 until n) if (micPcm[i].toInt() != 0) { silent = false; break }
+        zeros = if (silent) zeros + n else 0
+        AudioBus.micDead = zeros >= rate * channels
         // Gürültü engelleme yalnızca mikrofona: oyun sesi henüz katılmadı
         val noise = AudioBus.noise
         if (noise > 0) {
@@ -281,8 +290,12 @@ internal class Engine(
                 // Sabit bit hızı: alt sınır da hedefe çekilir, ağ kötüleşse de düşürülmez
                 if (s.cbr) minBitrateBps = s.videoKbps * 1000
             }
+            p.degradationPreference = if (s.smooth) org.webrtc.RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
+                else org.webrtc.RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
             video.sender.parameters = p
         }
+        // Hız ölçümü hedefe yakın başlasın: yayının ilk saniyeleri bulanık olmasın
+        if (s.smooth) runCatching { conn.setBitrate(null, s.videoKbps * 700, null) }
         if (s.audioKbps > 0) runCatching {
             val p = audio.sender.parameters
             p.encodings.firstOrNull()?.maxBitrateBps = s.audioKbps * 1000
@@ -322,14 +335,22 @@ internal class Engine(
         }.start()
     }
 
-    /** Son ölçümden bu yana gönderim hızı (kbps). */
-    fun measure(result: (Int) -> Unit) {
+    /** Son ölçümden bu yana gönderim hızı ve bağlantının durumu. */
+    fun measure(result: (Sample) -> Unit) {
         val conn = pc ?: return
         conn.getStats { report ->
             val bytes = report.statsMap.values.filter { it.type == "outbound-rtp" }
                 .sumOf { (it.members["bytesSent"] as? Number)?.toLong() ?: 0L }
             val now = System.nanoTime() / 1_000_000
-            if (lastAt != 0L && now > lastAt && bytes >= lastBytes) result(((bytes - lastBytes) * 8 / (now - lastAt)).toInt())
+            val out = report.statsMap.values.firstOrNull { it.type == "outbound-rtp" && it.members["kind"] == "video" }
+            val remote = report.statsMap.values.firstOrNull { it.type == "remote-inbound-rtp" && it.members["kind"] == "video" }
+            fun num(m: Any?) = (m as? Number)?.toDouble() ?: 0.0
+            if (lastAt != 0L && now > lastAt && bytes >= lastBytes) result(Sample(
+                kbps = ((bytes - lastBytes) * 8 / (now - lastAt)).toInt(),
+                limit = out?.members?.get("qualityLimitationReason") as? String ?: "none",
+                sent = num(out?.members?.get("packetsSent")).toLong(), lost = num(remote?.members?.get("packetsLost")).toLong(),
+                rttMs = (num(remote?.members?.get("roundTripTime")) * 1000).toInt(), micDead = AudioBus.micDead,
+            ))
             lastBytes = bytes; lastAt = now
         }
     }

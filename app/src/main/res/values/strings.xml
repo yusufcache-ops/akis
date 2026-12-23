@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Akış</string>
+    <string name="mic_share">Akış mikrofon paylaşımı</string>
+    <string name="mic_share_desc">Oyun mikrofonu kullanırken sesinin yayına da gitmesi için. Ekranını okumaz, hiçbir şeye dokunmaz.</string>
 </resources>

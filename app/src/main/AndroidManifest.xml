@@ -36,6 +36,18 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" />
 
+        <!-- Oyunla mikrofon paylaşımı (deneme): kullanıcı telefon ayarlarından açarsa çalışır -->
+        <service
+            android:name=".stream.MicShare"
+            android:exported="true"
+            android:label="@string/mic_share"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/mic_share" />
+        </service>
+
         <!-- Güncelleme kurulumunun sonucu (onay penceresi, başarı, hata) -->
         <receiver android:name=".update.InstallReceiver" android:exported="false" />
     </application>

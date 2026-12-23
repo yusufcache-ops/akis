@@ -30,6 +30,8 @@ object Live {
     var phase by mutableStateOf<Phase>(Phase.Idle)
     /** Son ölçülen gönderim hızı. */
     var kbps by mutableIntStateOf(0)
+    /** Süren ya da son yayının sağlık özeti; hiç yayın yapılmadıysa null. */
+    var health by mutableStateOf<Health?>(null)
     /** Seçili sahne (Stüdyo yazar, yayın motoru okur). Yayın bitince ekrana döner. */
     var scene by mutableStateOf(Scene.SCREEN)
     /** Yayın sürerken giden görüntünün önizleme kaynağı; yoksa null. */

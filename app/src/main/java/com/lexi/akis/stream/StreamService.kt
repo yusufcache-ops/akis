@@ -80,6 +80,7 @@ class StreamService : Service() {
         settings = Settings.load(this)
         tries = 0
         Live.kbps = 0
+        Live.health = null
         Live.phase = Phase.Connecting
         // Önce ön plana geç: Android ekran yakalamaya ancak bundan sonra izin verir
         val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -129,6 +130,7 @@ class StreamService : Service() {
         // Yalnızca canlıyken kopan bağlantı yeniden denenir; anahtar / adres hatası hemen gösterilir
         if (wasLive && settings.reconnect && tries < MAX_TRIES) {
             tries++
+            Live.health = Live.health?.dropped()
             Live.phase = Phase.Connecting
             notify("Bağlantı koptu, yeniden bağlanıyor ($tries/$MAX_TRIES)…")
             main.postDelayed({ if (engine === e) e.connect() }, 2000L * tries)
@@ -142,7 +144,7 @@ class StreamService : Service() {
     private val ticker = object : Runnable {
         override fun run() {
             val e = engine ?: return
-            if (Live.phase is Phase.Live) e.measure { kbps -> main.post { Live.kbps = kbps } }
+            if (Live.phase is Phase.Live) e.measure { m -> main.post { if (engine === e) { Live.kbps = m.kbps; Live.health = (Live.health ?: Health()).add(m) } } }
             main.postDelayed(this, 1000)
         }
     }

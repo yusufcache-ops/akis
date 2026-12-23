@@ -15,6 +15,9 @@ object AudioBus {
     @Volatile var micPeak = 0
     @Volatile var gamePeak = 0
 
+    /** Mikrofondan en az bir saniyedir tam sessizlik geliyor: Android sesi başka uygulamaya vermiş demektir. */
+    @Volatile var micDead = false
+
     fun apply(s: Settings) {
         micGain = gain(s.mic, s.micVolume)
         noise = s.noise

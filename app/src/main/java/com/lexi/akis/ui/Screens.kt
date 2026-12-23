@@ -13,6 +13,7 @@ import com.lexi.akis.data.Control
 import com.lexi.akis.data.CrashLog
 import com.lexi.akis.data.Orientation
 import com.lexi.akis.stream.AudioBus
+import com.lexi.akis.stream.Health
 import com.lexi.akis.stream.Live
 import com.lexi.akis.stream.Scene
 import com.lexi.akis.stream.levelBars
@@ -259,6 +260,7 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
             Stat("Bit hızı", if (phase is Phase.Live) Live.kbps.toString() else "—", "kbps", Modifier.weight(1f))
             Stat("Bağlantı", link, "hedef $target", Modifier.weight(1f))
         }
+        Live.health?.let { HealthCard(it, live = Live.busy) }
 
         Text("Sahneler", style = LgType.section, color = c.inkMuted, modifier = Modifier.padding(start = Lg.space3, top = Lg.space6, bottom = Lg.space2))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -292,6 +294,20 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
             AudioRow("Mikrofon", s.mic, s.micVolume, levels.second.takeIf { live }, LgIcons.Mic, LgIcons.MicOff, first = false,
                 onToggle = { setAudio(s.copy(mic = !s.mic)) }, onVolume = { setAudio(s.copy(micVolume = it)) })
         }
+    }
+}
+
+/** Yayın sağlığı: takılmanın nereden geldiğini söyler. Yayın bitince son yayının özeti olarak kalır. */
+@Composable
+internal fun HealthCard(h: Health, live: Boolean) {
+    val c = Lg.c
+    Column(Modifier.padding(top = 10.dp).fillMaxWidth().glass(c, RoundedCornerShape(20.dp)).padding(14.dp)) {
+        Text(if (live) "Yayın sağlığı" else "Son yayının sağlığı", style = LgType.caption, color = c.inkFaint)
+        Text(h.verdict(), style = LgType.label, color = c.ink, modifier = Modifier.padding(top = 6.dp))
+        Text("Ağ yetmedi ${h.network} sn · telefon yetişemedi ${h.phone} sn\nPaket kaybı %${"%.1f".format(java.util.Locale("tr"), h.lossPercent)} · gecikme ${h.rttMs} ms · süre ${h.seconds} sn",
+            style = LgType.numSm, color = c.inkMuted, modifier = Modifier.padding(top = 6.dp))
+        if (h.micDead > 0) Text("Mikrofon ${h.micDead} sn sustu: başka bir uygulama (oyun) kullanıyordu",
+            style = LgType.bodySm, color = c.dangerText, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
@@ -508,6 +524,10 @@ fun SettingsScreen(onDetail: (Boolean) -> Unit = {}) {
                         ChipRow(Orientation.entries, s.orientation, { it.label }) { set(s.copy(orientation = it)) }
                         if (s.orientation == Orientation.AUTO) Text("Telefonu çevirince yayın da döner",
                             style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
+                        FieldLabel("İnternet zorlanınca")
+                        ChipRow(listOf(true, false), s.smooth, { if (it) "Akıcı kalsın" else "Net kalsın" }) { set(s.copy(smooth = it)) }
+                        Text(if (s.smooth) "Görüntü kısa süre bulanıklaşabilir, daha az takılır" else "Görüntü net kalır ama takılabilir",
+                            style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
                     }
                     Section("Gelişmiş") {
                         val auto = Settings.recommendedKbps(s.quality, s.fps)
@@ -546,6 +566,7 @@ fun SettingsScreen(onDetail: (Boolean) -> Unit = {}) {
                         ChipRow(listOf(false, true), s.micRaw, { if (it) "Ham" else "Standart" }) { set(s.copy(micRaw = it)) }
                         Text(if (s.micRaw) "Ham: yankı ve gürültü süzgeci yok, ses olduğu gibi gider" else "Standart: telefonun yankı ve gürültü süzgeci açık",
                             style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
+                        MicShareRow(s, ::set)
                     }
                 }
                 SettingsGroup.SCENES -> Section("Sahne yazıları") {
