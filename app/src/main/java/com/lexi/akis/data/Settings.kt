@@ -2,6 +2,9 @@ package com.lexi.akis.data
 
 import android.content.Context
 
+/** Yayındaki hızlı kontrolün görünümü. */
+enum class Control { SHAKE, RING, BUBBLE }
+
 /** Yayın kalitesi (dikey yayında kısa kenar). */
 enum class Quality(val label: String, val height: Int) { P480("480p", 480), P720("720p", 720), P1080("1080p", 1080) }
 
@@ -17,8 +20,9 @@ data class Settings(
     val gameVolume: Int = 100,
     val micVolume: Int = 100,
     val bubble: Boolean = true,
-    /** Hızlı kontrolün görünümü: true kamera halkası, false balon. */
-    val ring: Boolean = true,
+    val control: Control = Control.SHAKE,
+    /** Sallama hassasiyeti: 0 hafif, 1 normal, 2 sert. */
+    val shakeLevel: Int = 1,
     /** Halkanın elle ince ayarı (yarım dp adım; telefon dik tutulurken sağa, aşağı, büyük artı). */
     val ringX: Int = 0,
     val ringY: Int = 0,
@@ -59,7 +63,7 @@ data class Settings(
             .putString("kalite", quality.name).putInt("fps", fps).putBoolean("dikey", portrait)
             .putBoolean("oyun_sesi", gameAudio).putBoolean("mikrofon", mic)
             .putInt("oyun_seviye", gameVolume).putInt("mikrofon_seviye", micVolume)
-            .putBoolean("balon", bubble).putBoolean("halka", ring)
+            .putBoolean("balon", bubble).putString("kontrol", control.name).putInt("sallama", shakeLevel)
             .putInt("halka_x", ringX).putInt("halka_y", ringY).putInt("halka_boyut", ringSize).putBoolean("yeniden_baglan", reconnect)
             .putString("ara_yazi", brbText).putString("kapanis_yazi", endText)
             .putInt("bit_hizi", videoKbpsCustom).putBoolean("cbr", cbr)
@@ -99,7 +103,8 @@ data class Settings(
                 gameVolume = p.getInt("oyun_seviye", d.gameVolume).coerceIn(0, 100),
                 micVolume = p.getInt("mikrofon_seviye", d.micVolume).coerceIn(0, 100),
                 bubble = p.getBoolean("balon", d.bubble),
-                ring = p.getBoolean("halka", d.ring),
+                control = runCatching { Control.valueOf(p.getString("kontrol", d.control.name)!!) }.getOrDefault(d.control),
+                shakeLevel = p.getInt("sallama", d.shakeLevel).coerceIn(0, 2),
                 ringX = p.getInt("halka_x", 0).coerceIn(-RING_MAX, RING_MAX),
                 ringY = p.getInt("halka_y", 0).coerceIn(-RING_MAX, RING_MAX),
                 ringSize = p.getInt("halka_boyut", 0).coerceIn(-RING_MAX, RING_MAX),

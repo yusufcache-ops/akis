@@ -40,7 +40,7 @@ import com.lexi.akis.ui.Lg
 import kotlinx.coroutines.delay
 import kotlin.math.hypot
 
-/** Yayın sürerken oyunun üstünde duran hızlı kontrol: kamera halkası ([Ring]) ya da balon ([Bubble]). */
+/** Yayın sürerken oyunun üstünde duran hızlı kontrol: sallayınca açılan panel ([Shake]), kamera halkası ([Ring]) ya da balon ([Bubble]). */
 internal interface QuickControl {
     fun show()
     fun hide()

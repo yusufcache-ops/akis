@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
+import com.lexi.akis.data.Control
 import com.lexi.akis.data.CrashLog
 import com.lexi.akis.stream.AudioBus
 import com.lexi.akis.stream.Live
@@ -418,6 +419,8 @@ private enum class SettingsGroup(val title: String, val icon: ImageVector) {
     SCENES("Sahneler", LgIcons.Grid), LAYERS("Katmanlar", LgIcons.Layers), APP("Uygulama", LgIcons.Info),
 }
 
+private fun controlName(v: Control) = when (v) { Control.SHAKE -> "Salla"; Control.RING -> "Halka"; Control.BUBBLE -> "Balon" }
+
 /** Liste satırında grubun o anki durumunu özetleyen kısa yazı. */
 private fun summary(g: SettingsGroup, s: Settings, crash: Boolean): String = when (g) {
     SettingsGroup.LINK -> s.serverUrl.substringAfter("://").substringBefore('/').ifBlank { "Sunucu girilmedi" } +
@@ -430,7 +433,7 @@ private fun summary(g: SettingsGroup, s: Settings, crash: Boolean): String = whe
         else -> "Ses kapalı"
     } + " · " + if (s.stereo) "Stereo" else "Mono"
     SettingsGroup.SCENES -> "Ara verdik ve Kapanış yazıları"
-    SettingsGroup.LAYERS -> (if (!s.bubble) "Hızlı kontrol kapalı" else if (s.ring) "Kamera halkası" else "Balon") + " · " + when {
+    SettingsGroup.LAYERS -> (if (!s.bubble) "Hızlı kontrol kapalı" else controlName(s.control)) + " · " + when {
         s.chatUrl.isNotBlank() && s.alertUrl.isNotBlank() -> "sohbet ve uyarı açık"
         s.chatUrl.isNotBlank() -> "sohbet açık"
         s.alertUrl.isNotBlank() -> "uyarı açık"
@@ -551,10 +554,15 @@ fun SettingsScreen(onDetail: (Boolean) -> Unit = {}) {
                         ToggleRow("Hızlı kontrol", s.bubble, desc = "Oyunun üstünde: sustur, sahne değiştir, durdur") { set(s.copy(bubble = it)) }
                         if (s.bubble) {
                             FieldLabel("Görünüm")
-                            ChipRow(listOf(true, false), s.ring, { if (it) "Kamera halkası" else "Balon" }) { set(s.copy(ring = it)) }
-                            Text(if (s.ring) "Halkaya dokununca panel açılır. Kırmızı: canlı, sarı: mikrofon kapalı, mavi: bağlanıyor" else "Balon sürüklenebilir, dokununca menü açılır",
+                            ChipRow(Control.entries, s.control, { controlName(it) }) { set(s.copy(control = it)) }
+                            Text(when (s.control) {
+                                Control.SHAKE -> "Ekranda hiçbir şey durmaz. Oyundayken telefonu salla, panel altta açılır; 4 saniye dokunmazsan kapanır"
+                                Control.RING -> "Halkaya dokununca panel açılır. Kırmızı: canlı, sarı: mikrofon kapalı, mavi: bağlanıyor"
+                                Control.BUBBLE -> "Balon sürüklenebilir, dokununca menü açılır"
+                            },
                                 style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
-                            if (s.ring) RingFit(s, ::set)
+                            if (s.control == Control.SHAKE) ShakeTry(s, ::set)
+                            if (s.control == Control.RING) RingFit(s, ::set)
                         }
                     }
                     Section("Yayın katmanları") {

@@ -1,2 +1,3 @@
-- Kamera halkası artık kameranın üstüne oturuyor (önce biraz içeride kalıyordu) ve daha sıkı sarıyor
-- Halkayı kameraya oturt: yeri ve boyutu düğmelerle ince ayarla (Ayarlar > Katmanlar)
+- Salla, açılsın: yayındayken oyunun üstünde artık hiçbir şey durmuyor; telefonu sallayınca kontrol paneli altta açılıyor, dokunmazsan 4 saniyede kapanıyor
+- Sallama gücünü Ayarlar > Katmanlar'dan seçip orada deneyebilirsin
+- İstersen kamera halkası (yeri düzeltildi, ince ayarı var) ya da eski balon da seçilebilir

@@ -212,6 +212,24 @@ class AkisTest {
         assertEquals(com.lexi.akis.stream.RingSide.TOP, side(1170, 2340, 1080)) // deliksiz telefon, yatay
     }
 
+    @Test fun sallama() {
+        // 50 Hz ivmeölçer; telefon yatık durur, yerçekimi z'de. move(t sn) -> yatay ivme
+        fun shakes(level: Int, seconds: Int = 4, move: (Double) -> Double): Int {
+            val d = com.lexi.akis.stream.ShakeDetector(com.lexi.akis.stream.ShakeDetector.threshold(level))
+            return (0 until seconds * 50).count { i -> val t = i / 50.0; d.add(move(t).toFloat(), 0f, 9.81f, 5000L + i * 20) }
+        }
+        val shake = { peak: Double -> { t: Double -> if (t in 1.0..2.0) peak * Math.sin(2 * Math.PI * 4 * t) else 0.0 } }
+        assertEquals(1, shakes(1, move = shake(25.0))) // bir sallama tek kez sayılır
+        assertEquals(0, shakes(1, move = shake(11.0))); assertEquals(1, shakes(0, move = shake(14.0)))
+        assertEquals(0, shakes(2, move = shake(18.0))); assertEquals(1, shakes(2, move = shake(32.0)))
+        // Sayılmayanlar: tek darbe, yavaş eğme, yürüme
+        assertEquals(0, shakes(0) { t -> if (t in 1.0..1.06) 40.0 else 0.0 })
+        assertEquals(0, shakes(0) { t -> 9.0 * Math.sin(2 * Math.PI * 0.3 * t) })
+        assertEquals(0, shakes(0, 10) { t -> 4.0 * Math.sin(2 * Math.PI * 2 * t) })
+        // İki ayrı sallama iki kez sayılır (aç, kapat)
+        assertEquals(2, shakes(1, 6) { t -> if (t in 1.0..1.8 || t in 4.0..4.8) 25 * Math.sin(2 * Math.PI * 4 * t) else 0.0 })
+    }
+
     @Test fun sesTamponu() {
         val j = com.lexi.akis.stream.JitterBuffer(cushion = 4, max = 8)
         val out = ShortArray(2)

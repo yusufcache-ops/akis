@@ -119,7 +119,7 @@ fun RingPanel(
 }
 
 @Composable
-private fun RingAction(icon: ImageVector, label: String, color: Color, modifier: Modifier, tint: Color = Color.White, on: Boolean = false, onClick: () -> Unit) {
+internal fun RingAction(icon: ImageVector, label: String, color: Color, modifier: Modifier, tint: Color = Color.White, on: Boolean = false, textColor: Color = Color.White, onClick: () -> Unit) {
     Column(
         modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).semantics { selected = on }.padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -127,6 +127,6 @@ private fun RingAction(icon: ImageVector, label: String, color: Color, modifier:
         Box(Modifier.size(46.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         }
-        Text(label, style = LgType.caption, color = Color.White, maxLines = 1)
+        Text(label, style = LgType.caption, color = textColor, maxLines = 1)
     }
 }

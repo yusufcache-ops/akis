@@ -79,7 +79,11 @@ class StreamService : Service() {
             // Katmanlardan sonra eklenir: üstlerinde kalsın
             if (settings.bubble && android.provider.Settings.canDrawOverlays(this)) {
                 val stop = { finish(Phase.Idle) }
-                bubble = runCatching { (if (settings.ring) Ring(this, onStop = stop) else Bubble(this, stop)).also { it.show() } }
+                bubble = runCatching { when (settings.control) {
+                    com.lexi.akis.data.Control.SHAKE -> Shake(this, stop)
+                    com.lexi.akis.data.Control.RING -> Ring(this, onStop = stop)
+                    com.lexi.akis.data.Control.BUBBLE -> Bubble(this, stop)
+                }.also { it.show() } }
                     .onFailure { Log.w(TAG, "Hızlı kontrol gösterilemedi", it) }.getOrNull()
             }
             main.postDelayed(ticker, 1000)
