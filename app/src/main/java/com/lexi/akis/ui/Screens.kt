@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import com.lexi.akis.data.Control
 import com.lexi.akis.data.CrashLog
+import com.lexi.akis.data.Orientation
 import com.lexi.akis.stream.AudioBus
 import com.lexi.akis.stream.Live
 import com.lexi.akis.stream.Scene
@@ -226,9 +227,9 @@ fun StudioScreen(onOpenSettings: () -> Unit) {
             Text("Eggarcade", style = LgType.bodySm, color = c.inkMuted, modifier = Modifier.padding(top = 4.dp))
             // Önizleme: o an sunucuya giden görüntü
             Live.preview?.let { p ->
-                val ratio = (p.frameWidth.toFloat() / p.frameHeight.coerceAtLeast(1)).coerceIn(0.3f, 3f)
+                val ratio = (Live.frameSize.first.toFloat() / Live.frameSize.second.coerceAtLeast(1)).coerceIn(0.3f, 3f)
                 Box(Modifier.padding(top = Lg.space4).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    StreamPreview(p, (if (ratio < 1f) Modifier.height(220.dp) else Modifier.fillMaxWidth())
+                    StreamPreview(p, ratio, (if (ratio < 1f) Modifier.height(220.dp) else Modifier.fillMaxWidth())
                         .aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 1f)
                         .clip(RoundedCornerShape(15.dp)).background(Color(0xFF0E1A33)))
                 }
@@ -425,7 +426,7 @@ private fun controlName(v: Control) = when (v) { Control.SHAKE -> "Salla"; Contr
 private fun summary(g: SettingsGroup, s: Settings, crash: Boolean): String = when (g) {
     SettingsGroup.LINK -> s.serverUrl.substringAfter("://").substringBefore('/').ifBlank { "Sunucu girilmedi" } +
         " · " + if (s.streamKey.isBlank()) "anahtar yok" else "anahtar girildi"
-    SettingsGroup.VIDEO -> "${s.quality.label} · ${s.fps} fps · ${if (s.portrait) "Dikey" else "Yatay"} · ${s.videoKbps} kbps"
+    SettingsGroup.VIDEO -> "${s.quality.label} · ${s.fps} fps · ${s.orientation.label} · ${s.videoKbps} kbps"
     SettingsGroup.AUDIO -> when {
         s.gameAudio && s.mic -> "Oyun sesi ve mikrofon"
         s.gameAudio -> "Yalnızca oyun sesi"
@@ -504,7 +505,9 @@ fun SettingsScreen(onDetail: (Boolean) -> Unit = {}) {
                         FieldLabel("Kare hızı")
                         ChipRow(Settings.FPS, s.fps, { "$it fps" }) { set(s.copy(fps = it)) }
                         FieldLabel("Yön")
-                        ChipRow(listOf(true, false), s.portrait, { if (it) "Dikey" else "Yatay" }) { set(s.copy(portrait = it)) }
+                        ChipRow(Orientation.entries, s.orientation, { it.label }) { set(s.copy(orientation = it)) }
+                        if (s.orientation == Orientation.AUTO) Text("Telefonu çevirince yayın da döner",
+                            style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
                     }
                     Section("Gelişmiş") {
                         val auto = Settings.recommendedKbps(s.quality, s.fps)

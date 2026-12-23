@@ -17,14 +17,14 @@ import java.util.concurrent.TimeUnit
 
 /** Sunucuya giden görüntünün canlı önizlemesi (saniyede en çok 15 kare çizer). */
 @Composable
-fun StreamPreview(preview: Preview, modifier: Modifier = Modifier) {
-    key(preview) {
+fun StreamPreview(preview: Preview, ratio: Float, modifier: Modifier = Modifier) {
+    key(preview, ratio) {
         val renderer = remember {
             EglRenderer("akis-onizleme").also { r ->
                 runCatching {
                     r.init(preview.eglContext, EglBase.CONFIG_PLAIN, GlRectDrawer())
                     r.setFpsReduction(15f)
-                    r.setLayoutAspectRatio(preview.frameWidth.toFloat() / preview.frameHeight)
+                    r.setLayoutAspectRatio(ratio)
                 }
             }
         }

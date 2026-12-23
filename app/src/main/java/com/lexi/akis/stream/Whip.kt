@@ -55,6 +55,13 @@ object Whip {
 
 class WhipException(message: String) : Exception(message)
 
+/** Yayın dikey mi: otomatikte ekranın o anki yönü, değilse seçilen yön. */
+fun isPortrait(orientation: com.lexi.akis.data.Orientation, screenW: Int, screenH: Int): Boolean = when (orientation) {
+    com.lexi.akis.data.Orientation.AUTO -> screenH >= screenW
+    com.lexi.akis.data.Orientation.PORTRAIT -> true
+    com.lexi.akis.data.Orientation.LANDSCAPE -> false
+}
+
 /** Yakalama boyutu: kısa kenar kaliteye, oran ekrana göre; çift sayıya yuvarlanır. */
 fun captureSize(screenW: Int, screenH: Int, shortSide: Int, portrait: Boolean): Pair<Int, Int> {
     val s = minOf(screenW, screenH).coerceAtLeast(1); val l = maxOf(screenW, screenH)

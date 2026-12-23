@@ -34,6 +34,8 @@ object Live {
     var scene by mutableStateOf(Scene.SCREEN)
     /** Yayın sürerken giden görüntünün önizleme kaynağı; yoksa null. */
     var preview by mutableStateOf<Preview?>(null)
+    /** Giden görüntünün boyutu (yön değişince güncellenir; önizleme oranı buna bakar). */
+    var frameSize by mutableStateOf(0 to 0)
     /** Akış ekranda mı (balon o sırada gizlenir). Ana iş parçacığında değişir. */
     var appVisible = false
         set(value) { field = value; appVisibleListeners.toList().forEach { it(value) } }

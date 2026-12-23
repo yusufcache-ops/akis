@@ -191,6 +191,12 @@ internal class Engine(
         sink.onFrameCaptured(again); again.release()
     }
 
+    /** Yayın sürerken yakalama boyutunu değiştirir (yön değişimi); bağlantı kopmaz. */
+    fun resize(w: Int, h: Int) {
+        if (stopped) return
+        runCatching { capturer.changeCaptureFormat(w, h, s.fps) }.onFailure { Log.w(TAG, "Yön değiştirilemedi", it) }
+    }
+
     /** Oyun sesini yakalamaya başlar (mikrofon izni şart). Başaramazsa yayın mikrofonla sürer. */
     private fun startGameAudio() {
         if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return

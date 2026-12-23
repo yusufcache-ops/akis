@@ -2,6 +2,9 @@ package com.lexi.akis.data
 
 import android.content.Context
 
+/** Yayının yönü: otomatikte telefonun o anki yönünü izler. */
+enum class Orientation(val label: String) { AUTO("Otomatik"), PORTRAIT("Dikey"), LANDSCAPE("Yatay") }
+
 /** Yayındaki hızlı kontrolün görünümü. */
 enum class Control { SHAKE, RING, BUBBLE }
 
@@ -14,7 +17,7 @@ data class Settings(
     val streamKey: String = "",
     val quality: Quality = Quality.P720,
     val fps: Int = 30,
-    val portrait: Boolean = true,
+    val orientation: Orientation = Orientation.AUTO,
     val gameAudio: Boolean = true,
     val mic: Boolean = true,
     val gameVolume: Int = 100,
@@ -60,7 +63,7 @@ data class Settings(
     fun save(ctx: Context) {
         prefs(ctx).edit()
             .putString("sunucu", serverUrl).putString("anahtar", streamKey)
-            .putString("kalite", quality.name).putInt("fps", fps).putBoolean("dikey", portrait)
+            .putString("kalite", quality.name).putInt("fps", fps).putString("yon", orientation.name)
             .putBoolean("oyun_sesi", gameAudio).putBoolean("mikrofon", mic)
             .putInt("oyun_seviye", gameVolume).putInt("mikrofon_seviye", micVolume)
             .putBoolean("balon", bubble).putString("kontrol", control.name).putInt("sallama", shakeLevel)
@@ -97,7 +100,7 @@ data class Settings(
                 streamKey = p.getString("anahtar", "") ?: "",
                 quality = runCatching { Quality.valueOf(p.getString("kalite", d.quality.name)!!) }.getOrDefault(d.quality),
                 fps = p.getInt("fps", d.fps).takeIf { it in FPS } ?: d.fps,
-                portrait = p.getBoolean("dikey", d.portrait),
+                orientation = runCatching { Orientation.valueOf(p.getString("yon", d.orientation.name)!!) }.getOrDefault(d.orientation),
                 gameAudio = p.getBoolean("oyun_sesi", d.gameAudio),
                 mic = p.getBoolean("mikrofon", d.mic),
                 gameVolume = p.getInt("oyun_seviye", d.gameVolume).coerceIn(0, 100),

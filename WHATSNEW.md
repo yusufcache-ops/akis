@@ -1,1 +1,1 @@
-- Salla paneli artık kendiliğinden kapanmıyor: ekranın herhangi bir yerine dokununca ya da yeniden sallayınca kapanır
+- Yön ayarına Otomatik eklendi: telefonu çevirince yayın da dikeye ya da yataya döner, bağlantı kopmaz (Ayarlar > Görüntü)

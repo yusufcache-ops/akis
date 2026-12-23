@@ -230,6 +230,16 @@ class AkisTest {
         assertEquals(2, shakes(1, 6) { t -> if (t in 1.0..1.8 || t in 4.0..4.8) 25 * Math.sin(2 * Math.PI * 4 * t) else 0.0 })
     }
 
+    @Test fun yayinYonu() {
+        val o = com.lexi.akis.data.Orientation.entries
+        fun p(i: Int, w: Int, h: Int) = com.lexi.akis.stream.isPortrait(o[i], w, h)
+        assertTrue(p(0, 1080, 2340)); assertFalse(p(0, 2340, 1080)) // otomatik ekranı izler
+        assertTrue(p(1, 2340, 1080)); assertFalse(p(2, 1080, 2340)) // elle seçim sabittir
+        // Dönünce boyut yalnızca yer değiştirir
+        assertEquals(720 to 1560, com.lexi.akis.stream.captureSize(2340, 1080, 720, p(0, 1080, 2340)))
+        assertEquals(1560 to 720, com.lexi.akis.stream.captureSize(2340, 1080, 720, p(0, 2340, 1080)))
+    }
+
     @Test fun sesTamponu() {
         val j = com.lexi.akis.stream.JitterBuffer(cushion = 4, max = 8)
         val out = ShortArray(2)

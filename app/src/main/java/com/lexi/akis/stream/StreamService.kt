@@ -30,6 +30,27 @@ class StreamService : Service() {
     private var settings = Settings()
     private var tries = 0
 
+    // Otomatik yön: telefon dönünce yayın da döner. Kısa bekleme, dönüş sırasındaki ara halleri yok sayar.
+    private val displays by lazy { getSystemService(android.hardware.display.DisplayManager::class.java) }
+    private val turn = Runnable {
+        val (sw, sh) = screenSize()
+        val size = captureSize(sw, sh, settings.quality.height, screenPortrait())
+        if (engine != null && size != Live.frameSize) { engine?.resize(size.first, size.second); Live.frameSize = size }
+    }
+    private val onDisplay = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) {}
+        override fun onDisplayRemoved(id: Int) {}
+        override fun onDisplayChanged(id: Int) {
+            if (id == android.view.Display.DEFAULT_DISPLAY) { main.removeCallbacks(turn); main.postDelayed(turn, 300) }
+        }
+    }
+
+    private fun screenPortrait(): Boolean {
+        val m = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION") displays.getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealMetrics(m)
+        return isPortrait(settings.orientation, m.widthPixels, m.heightPixels)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -67,12 +88,14 @@ class StreamService : Service() {
         try {
             startForeground(NOTIFICATION_ID, notification("Bağlanıyor…"), type)
             val (sw, sh) = screenSize()
-            val size = captureSize(sw, sh, settings.quality.height, settings.portrait)
+            val size = captureSize(sw, sh, settings.quality.height, screenPortrait())
+            Live.frameSize = size
             engine = Engine(this, settings, projection, size, object : Engine.Events {
                 override fun connected() = main.post { onConnected() }.let {}
                 override fun failed(message: String) = main.post { onFailed(message) }.let {}
                 override fun projectionStopped() = main.post { finish(Phase.Idle) }.let {}
             }).also { it.start(); Live.preview = it }
+            if (settings.orientation == com.lexi.akis.data.Orientation.AUTO) displays.registerDisplayListener(onDisplay, main)
             if (android.provider.Settings.canDrawOverlays(this))
                 layers = runCatching { Layers(this, settings.chatUrl, settings.alertUrl).takeIf { !it.empty }?.also { it.show() } }
                     .onFailure { Log.w(TAG, "Katmanlar gösterilemedi", it) }.getOrNull()
@@ -127,6 +150,7 @@ class StreamService : Service() {
     private fun finish(end: Phase) {
         main.removeCallbacksAndMessages(null)
         val e = engine; engine = null
+        displays.unregisterDisplayListener(onDisplay); main.removeCallbacks(turn)
         bubble?.hide(); bubble = null
         layers?.hide(); layers = null
         Live.preview = null
@@ -140,6 +164,7 @@ class StreamService : Service() {
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
+        displays.unregisterDisplayListener(onDisplay); main.removeCallbacks(turn)
         bubble?.hide(); bubble = null
         layers?.hide(); layers = null
         Live.preview = null
