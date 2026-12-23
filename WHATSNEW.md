@@ -1,2 +1,2 @@
-- Mikrofon gürültü engelleme: trafo uğultusu, fan gibi sabit sesleri kısar, oyun sesine dokunmaz (Ayarlar > Ses: Kapalı, Normal, Güçlü; yayındayken de değişir)
-- Ses bit hızı artık sürgüyle ayarlanıyor: Otomatik ya da 10–510 kbps
+- Ses testi: Ayarlar > Ses'te 10 saniye kaydedip sesini dinle, gürültü engellemenin farkını duy ve ortam sesini dB olarak gör; yayın açmak gerekmez
+- Ekran hareketsizken izleyicide görüntünün donmuş görünmesi için düzeltme: son kare gönderilmeye devam eder

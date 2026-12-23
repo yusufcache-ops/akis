@@ -98,6 +98,9 @@ internal class Engine(
     // Yalnızca stillTimer kullanır
     private var still: VideoFrame.Buffer? = null
     private var stillKey: Any? = null
+    /** Son ekran karesinin anı (nanoTime); 0 ise henüz kare gelmedi. */
+    @Volatile private var lastScreenAt = 0L
+    private var lastStamp = Long.MIN_VALUE // frameLock altında
     // Önizleme: Stüdyo'nun bağladığı ek çıkışlar
     private val previewSinks = mutableSetOf<org.webrtc.VideoSink>()
     override val eglContext: EglBase.Context get() = egl.eglBaseContext
@@ -124,7 +127,8 @@ internal class Engine(
             override fun onCapturerStopped() = sink.onCapturerStopped()
             override fun onFrameCaptured(frame: VideoFrame) {
                 frameW = frame.buffer.width; frameH = frame.buffer.height
-                synchronized(frameLock) { if (Live.scene == Scene.SCREEN && !stopped) sink.onFrameCaptured(frame) }
+                lastScreenAt = System.nanoTime()
+                synchronized(frameLock) { if (Live.scene == Scene.SCREEN && !stopped) send(frame) }
             }
         })
         videoTrack = factory.createVideoTrack("ekran", videoSource)
@@ -153,10 +157,16 @@ internal class Engine(
         synchronized(previewSinks) { if (previewSinks.remove(sink) && !stopped) runCatching { videoTrack.removeSink(sink) } }
     }
 
-    /** Hazır sahne seçiliyse sabit görüntüyü (ekranla aynı boyutta) bir kare olarak gönderir. */
+    /** Hazır sahnede sabit görüntüyü (ekranla aynı boyutta), hareketsiz ekranda son kareyi bir kez gönderir. */
     private fun pushStill() {
         val scene = Live.scene
-        if (scene == Scene.SCREEN) return
+        if (scene == Scene.SCREEN) {
+            // Ekranda hareket yoksa Android yeni kare üretmez: son kare yinelenir ki izleyicide donmasın,
+            // yeni gelen de görüntüyü hemen alsın
+            val last = lastScreenAt
+            if (last != 0L && System.nanoTime() - last > (STILL_MS - 20) * 1_000_000) helper.forceFrame()
+            return
+        }
         val key = Triple(scene, frameW, frameH)
         if (key != stillKey) {
             still?.release()
@@ -168,8 +178,17 @@ internal class Engine(
             if (stopped) return
             buffer.retain()
             val frame = VideoFrame(buffer, 0, System.nanoTime())
-            sink.onFrameCaptured(frame); frame.release()
+            send(frame); frame.release()
         }
+    }
+
+    /** Kareyi yayına verir. Zamanı ilerlemeyen kare (yinelenen ekran) kodlayıcıda atılacağı için yeniden damgalanır. */
+    private fun send(frame: VideoFrame) {
+        if (frame.timestampNs > lastStamp) { lastStamp = frame.timestampNs; sink.onFrameCaptured(frame); return }
+        lastStamp = maxOf(System.nanoTime(), lastStamp + 1_000_000)
+        frame.buffer.retain()
+        val again = VideoFrame(frame.buffer, frame.rotation, lastStamp)
+        sink.onFrameCaptured(again); again.release()
     }
 
     /** Oyun sesini yakalamaya başlar (mikrofon izni şart). Başaramazsa yayın mikrofonla sürer. */
@@ -336,7 +355,7 @@ internal class Engine(
 
     private companion object {
         const val TAG = "Akis"
-        /** Sabit sahne saniyede 5 kare gider. */
+        /** Sabit sahne ve hareketsiz ekran saniyede 5 kare gider. */
         const val STILL_MS = 200L
     }
 }

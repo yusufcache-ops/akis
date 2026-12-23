@@ -326,6 +326,18 @@ private fun SceneThumb(icon: ImageVector, text: String, colors: List<Color>, ico
     }
 }
 
+/** 12 çubuklu ses seviyesi: 8 yeşil, 2 sarı, 2 kırmızı. */
+@Composable
+internal fun LevelBar(level: Int, modifier: Modifier = Modifier) {
+    val c = Lg.c
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        repeat(12) { i ->
+            val color = if (i >= level) c.ink.copy(alpha = 0.14f) else if (i < 8) c.success else if (i < 10) c.warning else c.danger
+            Box(Modifier.width(3.dp).height(10.dp).clip(RoundedCornerShape(1.5.dp)).background(color))
+        }
+    }
+}
+
 /** Ses satırı: susturma düğmesi, ad + seviye çubuğu, kaydırıcı, yüzde. level null ise çubuk gizli. */
 @Composable
 private fun AudioRow(name: String, on: Boolean, volume: Int, level: Int?, iconOn: ImageVector, iconOff: ImageVector,
@@ -344,12 +356,7 @@ private fun AudioRow(name: String, on: Boolean, volume: Int, level: Int?, iconOn
         Column(Modifier.weight(1f).padding(start = 14.dp, top = 8.dp)) {
             Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, style = LgType.label, color = c.ink, modifier = Modifier.weight(1f))
-                if (level != null && on) Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    repeat(12) { i ->
-                        val color = if (i >= level) c.ink.copy(alpha = 0.14f) else if (i < 8) c.success else if (i < 10) c.warning else c.danger
-                        Box(Modifier.width(3.dp).height(10.dp).clip(RoundedCornerShape(1.5.dp)).background(color))
-                    }
-                }
+                if (level != null && on) LevelBar(level)
             }
             VolumeSlider(name, volume, on, onChange = onVolume)
         }
@@ -517,6 +524,7 @@ fun SettingsScreen(onDetail: (Boolean) -> Unit = {}) {
                         Text("Trafo uğultusu, fan gibi sabit sesleri kısar; oyun sesine dokunmaz. Yayındayken de değişir",
                             style = LgType.numSm, color = c.inkFaint, modifier = Modifier.padding(top = Lg.space2))
                     }
+                    SoundTestSection(s)
                     Section("Gelişmiş") {
                         FieldLabel("Ses kanalı")
                         ChipRow(listOf(false, true), s.stereo, { if (it) "Stereo" else "Mono" }) { set(s.copy(stereo = it)) }

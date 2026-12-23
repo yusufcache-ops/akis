@@ -166,6 +166,26 @@ class AkisTest {
         val t0 = System.nanoTime(); run(mixed, 2); println("GURULTU sure=${(System.nanoTime() - t0) / 1_000_000} ms / 8000 ms ses")
     }
 
+    @Test fun sesTesti() {
+        val t = com.lexi.akis.stream.SoundTest; val rate = com.lexi.akis.stream.SoundTest.RATE
+        // 10 sn: baştan sona uğultu, 3. saniyeden sonra yarım saniyelik sesler
+        val pcm = ShortArray(rate * 10) { i ->
+            val hum = 1000 * Math.sin(2 * Math.PI * 100 * i / rate)
+            val talk = if (i > rate * 3 && (i / (rate / 2)) % 2 == 0) 8000 * Math.sin(2 * Math.PI * (400 + 100 * Math.sin(i / 9000.0)) * i / rate) else 0.0
+            (hum + talk).toInt().toShort()
+        }
+        val copy = pcm.copyOf()
+        assertEquals(-33, t.ambientDb(pcm, 1)) // 1000 tepe = -33,3 dBFS: konuşma ölçüme karışmaz
+        val clean = t.process(pcm, 1, 1, 1f)
+        assertTrue("kayıt değişmemeli", pcm.contentEquals(copy))
+        val after = t.ambientDb(clean, 1)
+        assertTrue("ortam $after", after <= -50)
+        // Kapalıyken ses aynen kalır, seviye uygulanır
+        assertTrue(t.process(pcm, 1, 0, 1f).contentEquals(pcm))
+        assertEquals(pcm[rate * 4 + 77] / 2, t.process(pcm, 1, 0, 0.5f)[rate * 4 + 77].toInt())
+        assertEquals(-96, t.ambientDb(ShortArray(rate * 10), 1)); assertEquals(-96, t.ambientDb(ShortArray(10), 1))
+    }
+
     @Test fun sesTamponu() {
         val j = com.lexi.akis.stream.JitterBuffer(cushion = 4, max = 8)
         val out = ShortArray(2)
